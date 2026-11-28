@@ -24,3 +24,12 @@ export function useSyncStage(): SyncStage {
 	})
 	return data ?? 'loading'
 }
+
+// Selector hook for stream subscribers that also need to reconnect when RPC recovers from an error.
+export function useSyncStageWithError(): {stage: SyncStage; isError: boolean} {
+	const {data, isError} = useQuery({
+		...SYNC_QUERY_OPTIONS,
+		select: (status) => syncStage(status),
+	})
+	return {stage: data ?? 'loading', isError}
+}
