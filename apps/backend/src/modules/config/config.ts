@@ -2,8 +2,12 @@
 
 import path from 'node:path'
 import {createHmac, randomBytes} from 'node:crypto'
+import {fileURLToPath} from 'node:url'
 import fse from 'fs-extra'
 import {writeWithBackup} from './fs-helpers.js'
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+const NOTIFY_DATUM_SCRIPT = path.resolve(__dirname, '../../scripts/notify-datum.js')
 
 import {BITCOIN_DIR, SETTINGS_JSON, UMBREL_BITCOIN_CONF, BITCOIN_CONF} from '../../lib/paths.js'
 import {restart} from '../bitcoind/bitcoind.js'
@@ -158,6 +162,13 @@ function generateBaseConfLines(settings: SettingsSchema): string[] {
 			// Core treats asmap=0 as a filename, so omit the option when disabled
 			case 'asmap': {
 				if (value) lines.push('asmap=1')
+				break
+			}
+
+			// DATUM blocknotify toggle: emit lightweight Node notify helper when enabled, omit when disabled
+			// so user-supplied custom blocknotify= lines in bitcoin.conf are not overridden.
+			case 'blocknotify': {
+				if (value) lines.push(`blocknotify=node ${NOTIFY_DATUM_SCRIPT}`)
 				break
 			}
 

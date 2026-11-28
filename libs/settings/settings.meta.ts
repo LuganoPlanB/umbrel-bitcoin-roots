@@ -122,6 +122,48 @@ export const settingsMetadata = {
 		disabledMessage: 'Both Clearnet and Tor outgoing connections must be enabled to enable this',
 	},
 
+	asmap: {
+		tab: 'peers',
+		kind: 'toggle',
+		label: 'ASMap Peer Diversity',
+		bitcoinLabel: 'asmap',
+		description:
+			'Use Bitcoin Roots’ embedded Autonomous System (ASN) mapping data to diversify peer connections across different network operators and strengthen eclipse-attack resistance.',
+		default: false,
+	},
+
+	privatebroadcast: {
+		tab: 'peers',
+		kind: 'toggle',
+		label: 'Private Transaction Broadcast',
+		bitcoinLabel: 'privatebroadcast',
+		description:
+			'Broadcast transactions submitted via sendrawtransaction over short-lived Tor or I2P connections without putting them into your local mempool first, helping hide transaction origin.',
+		subDescription: 'Experimental Bitcoin Core v32 feature. Requires Tor or I2P outgoing connections.',
+		default: false,
+		disabledWhen: {
+			onlynet: (v: unknown) => {
+				const onlynets = v as string[]
+				return !onlynets.includes('tor') && !onlynets.includes('i2p')
+			},
+		},
+		disabledMessage: 'Tor or I2P outgoing connections must be enabled to enable this',
+	},
+
+	inboundrelaypercent: {
+		tab: 'peers',
+		kind: 'number',
+		label: 'Inbound Transaction-Relay Share',
+		bitcoinLabel: 'inboundrelaypercent',
+		description:
+			'Maximum percentage of inbound peer slots allowed to relay transactions (the remaining slots are block-relay-only to conserve bandwidth and memory).',
+		min: 0,
+		max: 100,
+		step: 1,
+		default: 50,
+		unit: '%',
+	},
+
 	listen: {
 		tab: 'peers',
 		kind: 'multi',
@@ -505,6 +547,18 @@ export const settingsMetadata = {
 			'Allow apps on your Umbrel to connect to Bitcoin Core over its IPC mining interface. This is required for Stratum V2 apps to request block templates and submit mined blocks from your node.',
 		subDescription:
 			'Requires Bitcoin Roots v32.1-roots.2 or newer. This uses the multiprocess mode and experimental IPC interface inherited from Bitcoin Core. Leave this disabled unless an app you use requires it.',
+		default: false,
+	},
+
+	blocknotify: {
+		tab: 'rpc-rest',
+		kind: 'toggle',
+		label: 'DATUM Block Notifications',
+		bitcoinLabel: 'blocknotify',
+		description:
+			'Immediately notify Umbrel’s DATUM Gateway (http://datum_datum_1:21000/NOTIFY) whenever a new block arrives so miners switch to a fresh block template without polling delay.',
+		subDescription:
+			'Leave disabled unless you run the DATUM app on your Umbrel. When disabled, any custom blocknotify= line in Advanced Custom Options is preserved.',
 		default: false,
 	},
 

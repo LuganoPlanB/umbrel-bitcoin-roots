@@ -55,3 +55,28 @@ test('clearnet proxy is opt-in and removed when Tor is disabled', async () => {
 	assert.ok(!lines.some((line) => /^(proxy|onion|torcontrol|torpassword)=/.test(line)))
 	assert.ok(lines.includes('listenonion=0'))
 })
+
+test('Core v32.1 networking options and DATUM blocknotify serialize cleanly', async () => {
+	// Defaults: asmap and blocknotify omitted, privatebroadcast=0, inboundrelaypercent=50
+	let lines = await configure({})
+	assert.ok(!lines.some((line) => line.startsWith('asmap=')))
+	assert.ok(!lines.some((line) => line.startsWith('blocknotify=')))
+	assert.ok(lines.includes('privatebroadcast=0'))
+	assert.ok(lines.includes('inboundrelaypercent=50'))
+
+	// Enabled with Tor/I2P outgoing allowed
+	lines = await configure({
+		asmap: true,
+		privatebroadcast: true,
+		inboundrelaypercent: 25,
+		blocknotify: true,
+	})
+	assert.ok(lines.includes('asmap=1'))
+	assert.ok(lines.includes('privatebroadcast=1'))
+	assert.ok(lines.includes('inboundrelaypercent=25'))
+	assert.ok(lines.some((line) => /^blocknotify=node .+notify-datum\.js$/.test(line)))
+
+	// privatebroadcast automatically disabled when neither Tor nor I2P is enabled for outgoing peers
+	lines = await configure({onlynet: ['clearnet'], privatebroadcast: true})
+	assert.ok(lines.includes('privatebroadcast=0'))
+})
