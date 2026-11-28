@@ -85,6 +85,7 @@ test('default Bitcoin Roots relay and mining policy options are written', async 
 		'minrelaymaturity=0',
 		'blockmaxsize=4000000',
 		'blockmaxweight=1200000',
+		'blockreservedweight=8000',
 		'blockprioritysize=100000',
 	]) {
 		assert.ok(lines.includes(expected), `missing ${expected}`)
@@ -105,6 +106,7 @@ test('strict filtering and ephemeral policy overrides serialize cleanly', async 
 		dustdynamic: 'target:6',
 		blockmaxsize: 1_000_000,
 		blockmaxweight: 4_000_000,
+		blockreservedweight: 66_000,
 		blockprioritysize: 50_000,
 	})
 	for (const expected of [
@@ -120,6 +122,7 @@ test('strict filtering and ephemeral policy overrides serialize cleanly', async 
 		'dustdynamic=target:6',
 		'blockmaxsize=1000000',
 		'blockmaxweight=4000000',
+		'blockreservedweight=66000',
 		'blockprioritysize=50000',
 	]) {
 		assert.ok(lines.includes(expected), `missing ${expected}`)

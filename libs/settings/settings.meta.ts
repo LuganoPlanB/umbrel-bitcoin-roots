@@ -666,6 +666,22 @@ export const settingsMetadata = {
 		unit: 'WU',
 	},
 
+	blockreservedweight: {
+		tab: 'policy',
+		kind: 'number',
+		label: 'Block Template Reserved Weight',
+		bitcoinLabel: 'blockreservedweight',
+		description:
+			'Reserve weight (in weight units) in RPC block templates for the block header, transaction count, and the largest coinbase transaction your mining software may add.',
+		subDescription:
+			'Default is 8,000 WU (minimum 2,000 WU). For DATUM Gateway pooled mining, DATUM recommends 66,000 WU (with Maximum Block Template Weight set to 4,000,000) to reserve room for pool payout coinbases. Only affects RPC mining clients, not IPC clients.',
+		default: 8_000,
+		min: 2_000,
+		max: 4_000_000,
+		step: 1,
+		unit: 'WU',
+	},
+
 	blockprioritysize: {
 		tab: 'policy',
 		kind: 'number',
