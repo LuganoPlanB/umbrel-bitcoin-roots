@@ -260,7 +260,9 @@ export const settingsMetadata = {
 		description:
 			"Set the maximum number of peers your node can connect to simultaneously. By managing this, you can optimize your node's network usage and system resources based on your device's capacity. A higher value enables your node to maintain more connections, potentially improving network stability and data sharing. A lower value conserves system resources and bandwidth, which may be beneficial for devices with limited capabilities.",
 		step: 1,
-		default: 125,
+		// Bitcoin Core v32 default changed from 125 to 200 to add inbound capacity for block-relay-only peers.
+		// We never overwrite a user's saved value, so only fresh installs will get initially set to the new default.
+		default: 200,
 		unit: 'peers',
 	},
 
@@ -350,6 +352,22 @@ export const settingsMetadata = {
 		// TODO: Revisit whether Umbrel should keep overriding Bitcoin Core's version- and hardware-specific default.
 		default: 450,
 		unit: 'MiB',
+	},
+
+	prevoutfetchthreads: {
+		tab: 'optimization',
+		kind: 'number',
+		label: 'Block Validation Prefetch Threads',
+		bitcoinLabel: 'prevoutfetchthreads',
+		description:
+			'Set the number of threads used to read the coins spent by each block from disk in parallel while validating it. This can speed up block validation, especially during the initial sync when those coins are not already in the cache.',
+		subDescription: 'Set to 0 to disable parallel prefetching.',
+		min: 0,
+		// Bitcoin Core caps values above 16 without erroring
+		max: 16,
+		step: 1,
+		default: 8,
+		unit: 'threads',
 	},
 
 	prune: {
@@ -536,6 +554,24 @@ export const settingsMetadata = {
 		min: 1,
 		default: 128,
 		unit: 'requests',
+	},
+
+	rpcmaxconnections: {
+		tab: 'rpc-rest',
+		kind: 'number',
+		label: 'Max RPC Connections',
+		bitcoinLabel: 'rpcmaxconnections',
+		description:
+			'Set the maximum number of clients (e.g., connected wallets or other apps) that can be connected to your node over RPC and REST at the same time. Additional connections wait until a slot opens up.',
+		subDescription:
+			'⚠ Setting this too low can cause connected apps to slow down or time out when many apps are using your node at once.',
+		step: 1,
+		// Bitcoin Core's default is 16 (chosen for single-user RPC use). Many apps on an Umbrel share
+		// the RPC server, so we default to 128 to match rpcworkqueue while staying well below container FD limits.
+		min: 1,
+		max: 1024,
+		default: 128,
+		unit: 'connections',
 	},
 
 	ipc: {

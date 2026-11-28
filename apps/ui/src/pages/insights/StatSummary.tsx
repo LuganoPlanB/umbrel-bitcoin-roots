@@ -73,7 +73,7 @@ export default function StatSummary() {
 											Your node keeps up to 10 outbound peers (8 full-relay + 2 block-relay-only); a brief +1 “feeler” connection may appear occasionally while the node tests new addresses.
 
 											Inbound:
-											If you enable inbound connections, your node can accept up to 115 inbound peers by default (the 125 maxconnections default minus the 10 reserved outbound slots).
+											If you enable inbound connections, your node can accept up to 190 inbound peers by default (the 200 maxconnections default minus the 10 reserved outbound slots).
 
 											* Wallets, Electrum servers (e.g., Electrs), or other local apps that you point at this node will still show up as inbound connections even when general inbound is disabled.`}
 				/>
