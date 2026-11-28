@@ -2,14 +2,19 @@
 
 import path from 'node:path'
 import {createHmac, randomBytes} from 'node:crypto'
+import {fileURLToPath} from 'node:url'
 import fse from 'fs-extra'
 import {writeWithBackup} from './fs-helpers.js'
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+const NOTIFY_DATUM_SCRIPT = path.resolve(__dirname, '../../scripts/notify-datum.js')
 
 import {BITCOIN_DIR, SETTINGS_JSON, UMBREL_BITCOIN_CONF, BITCOIN_CONF} from '../../lib/paths.js'
 import {restart} from '../bitcoind/bitcoind.js'
 import {
 	DefaultValuesForVersion,
 	LATEST,
+	VERSION_CHOICES,
 	resolveVersion,
 	schemaForVersion,
 	settingsMetadataForVersion,
@@ -99,7 +104,16 @@ async function loadAndValidateSettings(): Promise<SettingsSchema> {
 		;(partial as Record<string, unknown>)['chain'] = process.env['DEFAULT_CHAIN']
 	}
 
-	const selectedVersion = (partial?.version as SelectedVersion) ?? LATEST
+	// If a previously pinned version is no longer bundled in this image, fall back to LATEST
+	const rawVersion = partial?.version
+	const selectedVersion: SelectedVersion =
+		typeof rawVersion === 'string' && (VERSION_CHOICES as readonly string[]).includes(rawVersion)
+			? (rawVersion as SelectedVersion)
+			: LATEST
+	if (rawVersion && rawVersion !== selectedVersion) {
+		console.warn(`[config] Pinned version "${rawVersion}" is not bundled; migrating to "${selectedVersion}".`)
+		;(partial as Record<string, unknown>)['version'] = selectedVersion
+	}
 	const merged = mergeWithDefaults(partial)
 	const filtered = filterSettingsForVersion(merged as Record<string, unknown>, selectedVersion)
 	return schemaForVersion(selectedVersion).parse(filtered) as SettingsSchema
@@ -148,6 +162,13 @@ function generateBaseConfLines(settings: SettingsSchema): string[] {
 			// Core treats asmap=0 as a filename, so omit the option when disabled
 			case 'asmap': {
 				if (value) lines.push('asmap=1')
+				break
+			}
+
+			// DATUM blocknotify toggle: emit lightweight Node notify helper when enabled, omit when disabled
+			// so user-supplied custom blocknotify= lines in bitcoin.conf are not overridden.
+			case 'blocknotify': {
+				if (value) lines.push(`blocknotify=node ${NOTIFY_DATUM_SCRIPT}`)
 				break
 			}
 

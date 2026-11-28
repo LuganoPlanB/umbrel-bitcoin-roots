@@ -8,7 +8,7 @@
 // IMPORTANT:
 // - Any version added here needs to be added in the Dockerfile
 // - The array of versions must be newest → oldest. We do a simple index comparison to compare versions, so lower index = newer.
-export const AVAILABLE_BITCOIN_CORE_VERSIONS = ['v30.3-roots.1'] as const
+export const AVAILABLE_BITCOIN_CORE_VERSIONS = ['v32.1-roots.2'] as const
 
 // Default Bitcoin Roots version used by bitcoind manager (always the newest version in the array)
 export const DEFAULT_BITCOIN_CORE_VERSION = AVAILABLE_BITCOIN_CORE_VERSIONS[0]
@@ -122,6 +122,48 @@ export const settingsMetadata = {
 		disabledMessage: 'Both Clearnet and Tor outgoing connections must be enabled to enable this',
 	},
 
+	asmap: {
+		tab: 'peers',
+		kind: 'toggle',
+		label: 'ASMap Peer Diversity',
+		bitcoinLabel: 'asmap',
+		description:
+			'Use Bitcoin Roots’ embedded Autonomous System (ASN) mapping data to diversify peer connections across different network operators and strengthen eclipse-attack resistance.',
+		default: false,
+	},
+
+	privatebroadcast: {
+		tab: 'peers',
+		kind: 'toggle',
+		label: 'Private Transaction Broadcast',
+		bitcoinLabel: 'privatebroadcast',
+		description:
+			'Broadcast transactions submitted via sendrawtransaction over short-lived Tor or I2P connections without putting them into your local mempool first, helping hide transaction origin.',
+		subDescription: 'Experimental Bitcoin Core v32 feature. Requires Tor or I2P outgoing connections.',
+		default: false,
+		disabledWhen: {
+			onlynet: (v: unknown) => {
+				const onlynets = v as string[]
+				return !onlynets.includes('tor') && !onlynets.includes('i2p')
+			},
+		},
+		disabledMessage: 'Tor or I2P outgoing connections must be enabled to enable this',
+	},
+
+	inboundrelaypercent: {
+		tab: 'peers',
+		kind: 'number',
+		label: 'Inbound Transaction-Relay Share',
+		bitcoinLabel: 'inboundrelaypercent',
+		description:
+			'Maximum percentage of inbound peer slots allowed to relay transactions (the remaining slots are block-relay-only to conserve bandwidth and memory).',
+		min: 0,
+		max: 100,
+		step: 1,
+		default: 50,
+		unit: '%',
+	},
+
 	listen: {
 		tab: 'peers',
 		kind: 'multi',
@@ -218,7 +260,9 @@ export const settingsMetadata = {
 		description:
 			"Set the maximum number of peers your node can connect to simultaneously. By managing this, you can optimize your node's network usage and system resources based on your device's capacity. A higher value enables your node to maintain more connections, potentially improving network stability and data sharing. A lower value conserves system resources and bandwidth, which may be beneficial for devices with limited capabilities.",
 		step: 1,
-		default: 125,
+		// Bitcoin Core v32 default changed from 125 to 200 to add inbound capacity for block-relay-only peers.
+		// We never overwrite a user's saved value, so only fresh installs will get initially set to the new default.
+		default: 200,
 		unit: 'peers',
 	},
 
@@ -308,6 +352,22 @@ export const settingsMetadata = {
 		// TODO: Revisit whether Umbrel should keep overriding Bitcoin Core's version- and hardware-specific default.
 		default: 450,
 		unit: 'MiB',
+	},
+
+	prevoutfetchthreads: {
+		tab: 'optimization',
+		kind: 'number',
+		label: 'Block Validation Prefetch Threads',
+		bitcoinLabel: 'prevoutfetchthreads',
+		description:
+			'Set the number of threads used to read the coins spent by each block from disk in parallel while validating it. This can speed up block validation, especially during the initial sync when those coins are not already in the cache.',
+		subDescription: 'Set to 0 to disable parallel prefetching.',
+		min: 0,
+		// Bitcoin Core caps values above 16 without erroring
+		max: 16,
+		step: 1,
+		default: 8,
+		unit: 'threads',
 	},
 
 	prune: {
@@ -496,6 +556,24 @@ export const settingsMetadata = {
 		unit: 'requests',
 	},
 
+	rpcmaxconnections: {
+		tab: 'rpc-rest',
+		kind: 'number',
+		label: 'Max RPC Connections',
+		bitcoinLabel: 'rpcmaxconnections',
+		description:
+			'Set the maximum number of clients (e.g., connected wallets or other apps) that can be connected to your node over RPC and REST at the same time. Additional connections wait until a slot opens up.',
+		subDescription:
+			'⚠ Setting this too low can cause connected apps to slow down or time out when many apps are using your node at once.',
+		step: 1,
+		// Bitcoin Core's default is 16 (chosen for single-user RPC use). Many apps on an Umbrel share
+		// the RPC server, so we default to 128 to match rpcworkqueue while staying well below container FD limits.
+		min: 1,
+		max: 1024,
+		default: 128,
+		unit: 'connections',
+	},
+
 	ipc: {
 		tab: 'rpc-rest',
 		kind: 'toggle',
@@ -504,7 +582,19 @@ export const settingsMetadata = {
 		description:
 			'Allow apps on your Umbrel to connect to Bitcoin Core over its IPC mining interface. This is required for Stratum V2 apps to request block templates and submit mined blocks from your node.',
 		subDescription:
-			'Requires Bitcoin Roots v30.3-roots.1 or newer. This uses the multiprocess mode and experimental IPC interface inherited from Bitcoin Core. Leave this disabled unless an app you use requires it.',
+			'Requires Bitcoin Roots v32.1-roots.2 or newer. This uses the multiprocess mode and experimental IPC interface inherited from Bitcoin Core. Leave this disabled unless an app you use requires it.',
+		default: false,
+	},
+
+	blocknotify: {
+		tab: 'rpc-rest',
+		kind: 'toggle',
+		label: 'DATUM Block Notifications',
+		bitcoinLabel: 'blocknotify',
+		description:
+			'Immediately notify Umbrel’s DATUM Gateway (datum_datum_1:21000/NOTIFY) whenever a new block arrives so miners switch to a fresh block template without polling delay.',
+		subDescription:
+			'Leave disabled unless you run the DATUM app on your Umbrel. When disabled, any custom blocknotify= line in Advanced Custom Options is preserved.',
 		default: false,
 	},
 
