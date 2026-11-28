@@ -556,7 +556,7 @@ export const settingsMetadata = {
 		label: 'DATUM Block Notifications',
 		bitcoinLabel: 'blocknotify',
 		description:
-			'Immediately notify Umbrel’s DATUM Gateway (http://datum_datum_1:21000/NOTIFY) whenever a new block arrives so miners switch to a fresh block template without polling delay.',
+			'Immediately notify Umbrel’s DATUM Gateway (datum_datum_1:21000/NOTIFY) whenever a new block arrives so miners switch to a fresh block template without polling delay.',
 		subDescription:
 			'Leave disabled unless you run the DATUM app on your Umbrel. When disabled, any custom blocknotify= line in Advanced Custom Options is preserved.',
 		default: false,

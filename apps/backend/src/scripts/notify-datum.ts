@@ -2,10 +2,29 @@
 // Invoked by bitcoind via `blocknotify=node /app/dist/scripts/notify-datum.js`.
 // Swallows network/timeout errors and always exits 0 so bitcoind never logs noisy
 // runCommand errors while DATUM is stopped or restarting.
-const DATUM_NOTIFY_URL = 'http://datum_datum_1:21000/NOTIFY'
+import {request} from 'node:http'
 
-try {
-	await fetch(DATUM_NOTIFY_URL, {signal: AbortSignal.timeout(5_000)})
-} catch {
+// Internal Docker bridge service exposed by Umbrel's DATUM app (plain HTTP only on private LAN)
+const req = request(
+	{
+		hostname: 'datum_datum_1',
+		port: 21000,
+		path: '/NOTIFY',
+		method: 'GET',
+		agent: false,
+		timeout: 5_000,
+	},
+	(res) => {
+		res.resume()
+	},
+)
+
+req.on('timeout', () => {
+	req.destroy()
+})
+
+req.on('error', () => {
 	// DATUM may be stopped or not installed; exit cleanly
-}
+})
+
+req.end()
