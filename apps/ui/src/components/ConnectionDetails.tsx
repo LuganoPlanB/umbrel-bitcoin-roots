@@ -1,12 +1,13 @@
 import {useState} from 'react'
+import {useNavigate} from 'react-router-dom'
 import QrSvg from '@wojtekmaj/react-qr-svg'
 import copy from 'copy-to-clipboard'
-import {Copy, TriangleAlert, LockKeyhole, X as XIcon} from 'lucide-react'
+import {Copy, TriangleAlert, LockKeyhole, Settings as SettingsIcon, X as XIcon} from 'lucide-react'
 import {motion, AnimatePresence} from 'framer-motion'
 
 import UmbrelLogo from '@/assets/umbrel-logo.svg?react'
 
-import {Alert, AlertDescription, AlertTitle} from '@/components/ui/alert'
+import {Alert, AlertDescription} from '@/components/ui/alert'
 import {
 	Dialog,
 	DialogClose,
@@ -24,22 +25,40 @@ import WalletIcon from '@/assets/wallet.svg?react'
 import {GradientBorderFromTop} from '@/components/shared/GradientBorders'
 import FadeScrollArea from '@/components/shared/FadeScrollArea'
 
-import type {ConnectionDetails as ConnectionDetailsType} from '#types'
+import type {ConnectionDetails as ConnectionDetailsType, ElectrumStatus} from '#types'
 import {useConnectionDetails} from '@/hooks/useConnectionDetails'
+import {useElectrumStatus} from '@/hooks/useElectrumStatus'
+
+function formatBytes(bytes: number): string {
+	if (bytes <= 0) return '0 B'
+	const units = ['B', 'KB', 'MB', 'GB', 'TB']
+	const idx = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1)
+	const value = bytes / 1024 ** idx
+	return `${value >= 100 ? value.toFixed(0) : value.toFixed(1)} ${units[idx]}`
+}
 
 export default function ConnectionDetails() {
+	const navigate = useNavigate()
+	const [dialogOpen, setDialogOpen] = useState(false)
 	const {data} = useConnectionDetails()
+	const {data: electrumStatus} = useElectrumStatus(dialogOpen)
 
 	const [tab, setTab] = useState<'p2p' | 'rpc' | 'electrum'>('electrum')
-	const [net, setNet] = useState<'tor' | 'local'>('tor')
+	const [net, setNet] = useState<'tor' | 'local'>('local')
 
 	// get specific details based on the tab and network
 	// gracefully handle no data
-	const details = data?.[tab === 'electrum' ? 'rpc' : tab]?.[net] ?? {}
+	const details = data?.[tab]?.[net] ?? {}
 	const conn = details as Partial<ConnectionDetailsType['rpc']['tor']>
+	const electrumConn = data?.electrum?.[net]
+
+	const openElectrumSettings = () => {
+		setDialogOpen(false)
+		navigate('/settings?tab=rpc-rest&clearSearch=true')
+	}
 
 	return (
-		<Dialog>
+		<Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
 			<DialogTrigger asChild>
 				<Button className='cursor-pointer rounded-full bg-button-gradient backdrop-blur-xl'>
 					<GradientBorderFromTop />
@@ -96,44 +115,61 @@ export default function ConnectionDetails() {
 
 					<FadeScrollArea className='h-[min(480px,calc(90vh-200px))]'>
 						<div className='space-y-4 mt-4 flex'>
-							{/* Electrum tab with app install instructions */}
-							<TabsContent value='electrum' className='space-y-4 mt-0 min-h-[360px]'>
-								<div className='space-y-4'>
-									<div className=''>
-										<p className='text-white/60 text-[13px] font-[400]'>
-											An Electrum server is the most widely supported way to connect a wallet to your own node.
-										</p>
-									</div>
-
-									<div className='divide-y divide-white/6 overflow-hidden rounded-xl bg-white/6'>
-										<div className='px-4 py-6 space-y-4'>
-											<div>
-												<h5 className='text-white/80 text-[14px] font-[500] mb-2'>To get up and running:</h5>
-												<ol className='text-white/70 text-[13px] font-[400] space-y-2 list-decimal list-inside'>
-													<li>
-														Install an Electrum server app (e.g., Electrs) on your Umbrel device from the umbrelOS App
-														Store.
-													</li>
-													<li>Wait while it syncs and builds its index (this can take a few hours the first time).</li>
-													<li>
-														Connect your wallet: once the server is synced, add the details shown in the app to your
-														wallet's custom electrum server option.
-													</li>
-												</ol>
-												<p className='text-white/70 text-[13px] font-[400] mt-2'>
-													That's it—no credentials needed, and your wallet now gets fast, private balance and
-													transaction updates from your own node.
-												</p>
+							{/* Electrum tab: built-in Roots Electrum server status + Fulcrum-style connection card */}
+							<TabsContent value='electrum' className='space-y-4 mt-0 min-h-[360px] w-full'>
+								{electrumStatus?.enabled ? (
+									<div className='space-y-4'>
+										<ElectrumSyncBanner status={electrumStatus} />
+										<div className='flex flex-col sm:flex-row gap-4'>
+											<ConnectionTypeAndQrCard net={net} setNet={setNet} uri={electrumConn?.uri} />
+											<div className='divide-y divide-white/6 overflow-hidden rounded-xl w-full h-fit bg-gradient-to-b from-[#241F1F] to-[#1A1616]'>
+												<Field label='Address' value={electrumConn?.host} />
+												<Field label='Port' value={electrumConn?.port?.toString()} />
+												<Field label='SSL' value={electrumConn?.ssl ? 'Enabled' : 'Disabled'} />
 											</div>
 										</div>
 									</div>
-								</div>
+								) : (
+									<div className='space-y-4'>
+										<p className='text-white/60 text-[13px] font-[400]'>
+											Bitcoin Roots includes a built-in Electrum server so you can connect wallets like Sparrow,
+											BlueWallet, Electrum, Nunchuk, and BitBoxApp directly without installing Electrs or Fulcrum.
+										</p>
+
+										<div className='overflow-hidden rounded-xl bg-gradient-to-b from-[#241F1F] to-[#1A1616] border border-white/6 px-5 py-5 space-y-4'>
+											<div>
+												<h5 className='text-white/90 text-[14px] font-[500] mb-1.5'>Enable Built-in Electrum Server</h5>
+												<p className='text-white/65 text-[13px] font-[400] leading-relaxed'>
+													Turn on <strong className='text-white/85 font-[500]'>Built-in Electrum Server</strong> under{' '}
+													<span className='text-white/85'>Settings → Interfaces</span>. Requires an unpruned node;
+													Bitcoin Roots automatically enables and builds the required indexes (
+													<code className='text-white/80'>txindex</code>,{' '}
+													<code className='text-white/80'>txoscriptindex</code>,{' '}
+													<code className='text-white/80'>txospenderindex</code>).
+												</p>
+											</div>
+											<div className='flex flex-wrap items-center gap-3'>
+												<Button
+													type='button'
+													onClick={openElectrumSettings}
+													className='cursor-pointer rounded-full bg-[#F7931A] hover:bg-[#FF9F2D] text-[#171717] text-[13px] font-[600]'
+												>
+													<SettingsIcon className='w-4 h-4 mr-1.5 text-[#171717]' />
+													Open Interface Settings
+												</Button>
+												<span className='text-white/45 text-[12px]'>
+													Or install a separate Electrum app (Electrs / Fulcrum) from the App Store.
+												</span>
+											</div>
+										</div>
+									</div>
+								)}
 							</TabsContent>
 
 							{/* RPC tab */}
-							<TabsContent value='rpc' className='mt-0 min-h-[360px]'>
+							<TabsContent value='rpc' className='mt-0 min-h-[360px] w-full'>
 								<div className='flex flex-col sm:flex-row gap-4'>
-									<ConnectionTypeAndQrCard net={net} setNet={setNet} conn={conn} />
+									<ConnectionTypeAndQrCard net={net} setNet={setNet} uri={conn.uri} />
 									{net === 'local' && (
 										<div className='sm:hidden'>
 											<LocalRPCAlert net={net} />
@@ -154,9 +190,9 @@ export default function ConnectionDetails() {
 							</TabsContent>
 
 							{/* P2P tab */}
-							<TabsContent value='p2p' className='mt-0 min-h-[360px]'>
+							<TabsContent value='p2p' className='mt-0 min-h-[360px] w-full'>
 								<div className='flex flex-col sm:flex-row gap-4'>
-									<ConnectionTypeAndQrCard net={net} setNet={setNet} conn={conn} />
+									<ConnectionTypeAndQrCard net={net} setNet={setNet} uri={conn.uri} />
 									<div className='divide-y divide-white/6 overflow-hidden rounded-xl w-full h-fit bg-gradient-to-b from-[#1C1C1C] to-[#0D0D0D]'>
 										<Field label='Host' value={conn.host} />
 										<Field label='Port' value={conn.port?.toString()} />
@@ -268,14 +304,57 @@ function QR({value}: {value?: string}) {
 	)
 }
 
+function ElectrumSyncBanner({status}: {status: ElectrumStatus}) {
+	const pct = Math.min(100, Math.max(0, status.progress * 100))
+	const pctLabel = status.synced ? '100%' : `${pct.toFixed(1)}%`
+
+	return (
+		<div className='rounded-xl bg-gradient-to-b from-[#241F1F] to-[#1A1616] border border-white/6 px-4 py-3.5 space-y-2'>
+			<div className='flex flex-wrap items-center justify-between gap-2 text-[12px]'>
+				<div className='flex items-center gap-2'>
+					<span
+						className={`inline-block h-2 w-2 rounded-full ${status.synced ? 'bg-emerald-400' : 'bg-[#F7931A] animate-pulse'}`}
+					/>
+					<span className='text-white font-[500]'>
+						{status.synced ? '100% Synchronized' : `Indexing · ${pctLabel}`}
+					</span>
+					{!status.synced && status.tipHeight > 0 && (
+						<span className='text-white/50'>
+							(Block {status.blockHeight.toLocaleString()} / {status.tipHeight.toLocaleString()})
+						</span>
+					)}
+				</div>
+				{status.indexSizeBytes > 0 && (
+					<span className='text-white/60'>Index DB: {formatBytes(status.indexSizeBytes)}</span>
+				)}
+			</div>
+
+			<div className='h-2 w-full overflow-hidden rounded-full bg-white/10'>
+				<div
+					className={`h-full rounded-full transition-all duration-500 ${
+						status.synced ? 'bg-emerald-400' : 'bg-gradient-to-r from-[#F7931A] to-[#FF9F2D]'
+					}`}
+					style={{width: `${status.synced ? 100 : Math.max(2, pct)}%`}}
+				/>
+			</div>
+
+			{!status.synced && (
+				<p className='text-[11px] text-white/50'>
+					Wallet connections become ready once txindex, txoscriptindex, and txospenderindex reach 100%.
+				</p>
+			)}
+		</div>
+	)
+}
+
 function ConnectionTypeAndQrCard({
 	net,
 	setNet,
-	conn,
+	uri,
 }: {
 	net: string
 	setNet: (v: 'tor' | 'local') => void
-	conn: ConnectionDetailsType['rpc']['tor']
+	uri?: string
 }) {
 	return (
 		<div className='bg-gradient-to-b from-[#1C1C1C] to-[#0D0D0D] p-5 rounded-xl'>
@@ -317,7 +396,7 @@ function ConnectionTypeAndQrCard({
 					</TabsTrigger>
 				</TabsList>
 			</Tabs>
-			<QR value={conn.uri} />
+			<QR value={uri} />
 		</div>
 	)
 }

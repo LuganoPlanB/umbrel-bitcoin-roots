@@ -90,3 +90,25 @@ test('Core v32.1 networking options and DATUM blocknotify serialize cleanly', as
 	lines = await configure({onlynet: ['clearnet'], privatebroadcast: true})
 	assert.ok(lines.includes('privatebroadcast=0'))
 })
+
+test('built-in Electrum server auto-enables required indexes and disables under pruning', async () => {
+	// Default: electrum disabled, script/spender indexes omitted
+	let lines = await configure({})
+	assert.ok(lines.includes('electrum=0'))
+	assert.ok(!lines.some((line) => line.startsWith('txoscriptindex=')))
+	assert.ok(!lines.some((line) => line.startsWith('txospenderindex=')))
+
+	// Enabled: auto-enables txindex, txoscriptindex, and txospenderindex
+	lines = await configure({electrum: true, txindex: false})
+	assert.ok(lines.includes('electrum=1'))
+	assert.ok(lines.includes('txindex=1'))
+	assert.ok(lines.includes('txoscriptindex=1'))
+	assert.ok(lines.includes('txospenderindex=1'))
+
+	// Pruning overrides Electrum and incompatible indexes so bitcoind starts cleanly
+	lines = await configure({electrum: true, prune: 10})
+	assert.ok(lines.includes('electrum=0'))
+	assert.ok(lines.includes('txindex=0'))
+	assert.ok(!lines.some((line) => line.startsWith('txoscriptindex=')))
+	assert.ok(!lines.some((line) => line.startsWith('txospenderindex=')))
+})

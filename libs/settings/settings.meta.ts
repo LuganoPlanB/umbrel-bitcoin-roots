@@ -8,7 +8,7 @@
 // IMPORTANT:
 // - Any version added here needs to be added in the Dockerfile
 // - The array of versions must be newest → oldest. We do a simple index comparison to compare versions, so lower index = newer.
-export const AVAILABLE_BITCOIN_CORE_VERSIONS = ['v32.1-roots.2'] as const
+export const AVAILABLE_BITCOIN_CORE_VERSIONS = ['v32.1-roots.4'] as const
 
 // Default Bitcoin Roots version used by bitcoind manager (always the newest version in the array)
 export const DEFAULT_BITCOIN_CORE_VERSION = AVAILABLE_BITCOIN_CORE_VERSIONS[0]
@@ -596,6 +596,20 @@ export const settingsMetadata = {
 		subDescription:
 			'Leave disabled unless you run the DATUM app on your Umbrel. When disabled, any custom blocknotify= line in Advanced Custom Options is preserved.',
 		default: false,
+	},
+
+	electrum: {
+		tab: 'rpc-rest',
+		kind: 'toggle',
+		label: 'Built-in Electrum Server',
+		bitcoinLabel: 'electrum',
+		description:
+			'Run Bitcoin Roots’ built-in Electrum server so wallets (Sparrow, BlueWallet, Electrum, Nunchuk, BitBoxApp) can connect directly over LAN or Tor without installing Electrs or Fulcrum.',
+		subDescription:
+			'Requires an unpruned archival node (Prune Old Blocks = 0). Automatically enables txindex, txoscriptindex, and txospenderindex; initial indexing uses additional disk space and can take several hours. View live progress and QR details in Connect → Electrum.',
+		default: false,
+		disabledWhen: {prune: (v: unknown) => (v as number) > 0},
+		disabledMessage: 'requires an unpruned node (set Prune Old Blocks to 0)',
 	},
 
 	/* ===== Version tab ===== */

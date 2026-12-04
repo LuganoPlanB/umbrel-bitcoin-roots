@@ -2,7 +2,7 @@ import type {ConnectionDetails} from '#types'
 import {readFile} from 'node:fs/promises'
 
 // Read on every request: Tor creates these files asynchronously on first boot.
-async function onionHost(kind: 'P2P' | 'RPC'): Promise<string> {
+async function onionHost(kind: 'P2P' | 'RPC' | 'ELECTRUM'): Promise<string> {
 	const file = process.env[`${kind}_HIDDEN_SERVICE_FILE`]
 	if (file) {
 		try {
@@ -17,10 +17,16 @@ async function onionHost(kind: 'P2P' | 'RPC'): Promise<string> {
 }
 
 export async function getConnectionDetails(): Promise<ConnectionDetails> {
+	const localHost = process.env['DEVICE_DOMAIN_NAME'] ?? '127.0.0.1'
+
+	// Electrum (built-in Bitcoin Roots server via TCP forwarder + Tor hidden service)
+	const electrumLocalPort = process.env['ELECTRUM_PORT'] ?? '50003'
+	const electrumTorPort = process.env['ELECTRUM_TOR_PORT'] ?? '50001'
+	const electrumTorHost = await onionHost('ELECTRUM')
+
 	// P2P
 	const p2pPort = process.env['P2P_PORT'] ?? '8333'
 	const p2pTorHost = await onionHost('P2P')
-	const p2pLocalHost = process.env['DEVICE_DOMAIN_NAME'] ?? '127.0.0.1'
 
 	// RPC
 	const label = 'Umbrel Bitcoin Node'
@@ -28,9 +34,23 @@ export async function getConnectionDetails(): Promise<ConnectionDetails> {
 	const rpcUser = process.env['RPC_USER'] ?? 'umbrel'
 	const rpcPassword = process.env['RPC_PASS'] ?? 'moneyprintergobrrr'
 	const rpcTorHost = await onionHost('RPC')
-	const rpcLocalHost = process.env['DEVICE_DOMAIN_NAME'] ?? '127.0.0.1'
 
 	return {
+		electrum: {
+			tor: {
+				host: electrumTorHost,
+				port: electrumTorPort,
+				ssl: false,
+				uri: `${electrumTorHost}:${electrumTorPort}:t`,
+			},
+			local: {
+				host: localHost,
+				port: electrumLocalPort,
+				ssl: false,
+				uri: `${localHost}:${electrumLocalPort}:t`,
+			},
+		},
+
 		p2p: {
 			tor: {
 				host: p2pTorHost,
@@ -38,9 +58,9 @@ export async function getConnectionDetails(): Promise<ConnectionDetails> {
 				uri: `${p2pTorHost}:${p2pPort}`,
 			},
 			local: {
-				host: p2pLocalHost,
+				host: localHost,
 				port: p2pPort,
-				uri: `${p2pLocalHost}:${p2pPort}`,
+				uri: `${localHost}:${p2pPort}`,
 			},
 		},
 
@@ -53,11 +73,11 @@ export async function getConnectionDetails(): Promise<ConnectionDetails> {
 				uri: `btcrpc://${rpcUser}:${rpcPassword}@${rpcTorHost}:${rpcPort}?label=${encodeURIComponent(label)}`,
 			},
 			local: {
-				host: rpcLocalHost,
+				host: localHost,
 				port: rpcPort,
 				username: rpcUser,
 				password: rpcPassword,
-				uri: `btcrpc://${rpcUser}:${rpcPassword}@${rpcLocalHost}:${rpcPort}?label=${encodeURIComponent(label)}`,
+				uri: `btcrpc://${rpcUser}:${rpcPassword}@${localHost}:${rpcPort}?label=${encodeURIComponent(label)}`,
 			},
 		},
 	}

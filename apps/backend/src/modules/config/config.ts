@@ -11,6 +11,7 @@ const NOTIFY_DATUM_SCRIPT = path.resolve(__dirname, '../../scripts/notify-datum.
 
 import {BITCOIN_DIR, SETTINGS_JSON, UMBREL_BITCOIN_CONF, BITCOIN_CONF} from '../../lib/paths.js'
 import {restart} from '../bitcoind/bitcoind.js'
+import {syncElectrumProxy} from '../electrum/proxy.js'
 import {
 	DefaultValuesForVersion,
 	LATEST,
@@ -69,10 +70,16 @@ function applyDerivedSettings(settings: SettingsSchema): SettingsSchema {
 	// If Peer Block Filters is on -> Block Filter Index must also be on
 	if (newSettings['peerblockfilters']) newSettings['blockfilterindex'] = true
 
-	// If prune > 0 -> incompatible transaction indexes must be off
+	// If prune > 0 -> incompatible transaction indexes and Electrum server must be off
 	if (newSettings['prune'] > 0) {
 		newSettings['txindex'] = false
+		newSettings['electrum'] = false
 		if ('txospenderindex' in newSettings) newSettings['txospenderindex'] = false
+	}
+
+	// Built-in Electrum server requires archival storage + txindex (txoscriptindex & txospenderindex are emitted alongside electrum=1)
+	if (newSettings['electrum']) {
+		newSettings['txindex'] = true
 	}
 
 	// If proxy is on, but onlynet doesn't include clearnet and tor -> disable proxy
@@ -169,6 +176,16 @@ function generateBaseConfLines(settings: SettingsSchema): string[] {
 			// so user-supplied custom blocknotify= lines in bitcoin.conf are not overridden.
 			case 'blocknotify': {
 				if (value) lines.push(`blocknotify=node ${NOTIFY_DATUM_SCRIPT}`)
+				break
+			}
+
+			// Built-in Roots Electrum server: auto-enable required script & spender indexes alongside electrum=1
+			case 'electrum': {
+				if (value) {
+					lines.push('electrum=1', 'txoscriptindex=1', 'txospenderindex=1')
+				} else {
+					lines.push('electrum=0')
+				}
 				break
 			}
 
@@ -439,8 +456,9 @@ export async function updateSettings(patch: Partial<SettingsSchema>): Promise<Se
 	// Ensure bitcoin.conf has "includeconf=umbrel-bitcoin.conf"
 	await ensureIncludeLine()
 
-	// Restart bitcoind so changes take effect
+	// Restart bitcoind so changes take effect, and sync the loopback Electrum TCP forwarder
 	await restart()
+	await syncElectrumProxy(Boolean(merged['electrum']))
 
 	// Update in‐memory settings cache if we were successful
 	cachedSettings = merged
@@ -473,8 +491,9 @@ export async function restoreDefaults(): Promise<SettingsSchema> {
 	// Ensure bitcoin.conf has "includeconf=umbrel-bitcoin.conf"
 	await ensureIncludeLine()
 
-	// Restart bitcoind so changes take effect
+	// Restart bitcoind so changes take effect, and sync the loopback Electrum TCP forwarder
 	await restart()
+	await syncElectrumProxy(Boolean(defaults['electrum']))
 
 	// Update in‐memory settings cache if we were successful
 	cachedSettings = defaults

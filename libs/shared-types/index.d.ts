@@ -121,7 +121,40 @@ export type Stats = {
 	uptimeSec: number // seconds since bitcoind started (0 if down)
 }
 
+export type ElectrumIndexStatus = {
+	synced: boolean
+	bestBlockHeight: number
+}
+
+export type ElectrumStatus = {
+	enabled: boolean
+	synced: boolean
+	progress: number
+	blockHeight: number
+	tipHeight: number
+	indexSizeBytes: number
+	indexes: {
+		txindex: ElectrumIndexStatus | null
+		txoscriptindex: ElectrumIndexStatus | null
+		txospenderindex: ElectrumIndexStatus | null
+	}
+}
+
 export type ConnectionDetails = {
+	electrum: {
+		tor: {
+			host: string
+			port: string
+			ssl: boolean
+			uri: string
+		}
+		local: {
+			host: string
+			port: string
+			ssl: boolean
+			uri: string
+		}
+	}
 	p2p: {
 		tor: {
 			host: string
