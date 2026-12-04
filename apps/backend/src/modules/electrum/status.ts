@@ -12,9 +12,40 @@ type RawBlockchainInfo = {blocks?: number; headers?: number; initialblockdownloa
 
 const REQUIRED_INDEXES = ['txindex', 'txoscriptindex', 'txospenderindex'] as const
 const SIZE_CACHE_TTL_MS = 60_000
+const ETA_WINDOW_MS = 180_000
+const ETA_MIN_SPAN_MS = 4_000
 
 let cachedSize: {chain: string; bytes: number; expiresAt: number} | undefined
 let pendingSize: Promise<number> | undefined
+let progressSamples: Array<{ts: number; blockHeight: number}> = []
+
+function estimateEtaSeconds(blockHeight: number, tipHeight: number, now = Date.now()): number | null {
+	if (tipHeight <= 0 || blockHeight >= tipHeight) {
+		progressSamples = []
+		return null
+	}
+
+	const last = progressSamples.at(-1)
+	if (last && blockHeight < last.blockHeight) {
+		progressSamples = []
+	}
+
+	const cutoff = now - ETA_WINDOW_MS
+	progressSamples = progressSamples.filter((s) => s.ts >= cutoff)
+
+	if (!last || now - last.ts >= 2_500 || blockHeight > last.blockHeight) {
+		progressSamples.push({ts: now, blockHeight})
+	}
+
+	const oldest = progressSamples[0]
+	if (!oldest) return null
+	const elapsedMs = now - oldest.ts
+	const deltaBlocks = blockHeight - oldest.blockHeight
+	if (elapsedMs < ETA_MIN_SPAN_MS || deltaBlocks <= 0) return null
+
+	const blocksPerSec = deltaBlocks / (elapsedMs / 1000)
+	return Math.max(1, Math.round((tipHeight - blockHeight) / blocksPerSec))
+}
 
 function chainSubdir(chain: string | undefined): string {
 	switch (chain) {
@@ -97,12 +128,14 @@ export async function getElectrumStatus(): Promise<ElectrumStatus> {
 	const settings = await getSettings()
 	const enabled = Boolean(settings['electrum'])
 	if (!enabled) {
+		progressSamples = []
 		return {
 			enabled: false,
 			synced: false,
 			progress: 0,
 			blockHeight: 0,
 			tipHeight: 0,
+			etaSeconds: null,
 			indexSizeBytes: 0,
 			indexes: {txindex: null, txoscriptindex: null, txospenderindex: null},
 		}
@@ -128,9 +161,12 @@ export async function getElectrumStatus(): Promise<ElectrumStatus> {
 	let progress = 0
 	if (synced) {
 		progress = 1
+		progressSamples = []
 	} else if (tipHeight > 0) {
 		progress = Math.min(0.999, Math.max(0, blockHeight / tipHeight))
 	}
+
+	const etaSeconds = synced ? null : estimateEtaSeconds(blockHeight, tipHeight)
 
 	return {
 		enabled: true,
@@ -138,6 +174,7 @@ export async function getElectrumStatus(): Promise<ElectrumStatus> {
 		progress,
 		blockHeight: synced ? tipHeight : blockHeight,
 		tipHeight,
+		etaSeconds,
 		indexSizeBytes,
 		indexes: {txindex, txoscriptindex, txospenderindex},
 	}

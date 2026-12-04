@@ -132,6 +132,7 @@ export type ElectrumStatus = {
 	progress: number
 	blockHeight: number
 	tipHeight: number
+	etaSeconds: number | null
 	indexSizeBytes: number
 	indexes: {
 		txindex: ElectrumIndexStatus | null

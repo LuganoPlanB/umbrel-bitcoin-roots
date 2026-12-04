@@ -37,6 +37,16 @@ function formatBytes(bytes: number): string {
 	return `${value >= 100 ? value.toFixed(0) : value.toFixed(1)} ${units[idx]}`
 }
 
+function formatEta(seconds: number | null | undefined): string {
+	if (seconds === null || seconds === undefined || !Number.isFinite(seconds)) return 'Estimating…'
+	if (seconds < 60) return '< 1m left'
+	const totalMinutes = Math.ceil(seconds / 60)
+	if (totalMinutes < 60) return `~${totalMinutes}m left`
+	const hours = Math.floor(totalMinutes / 60)
+	const minutes = totalMinutes % 60
+	return minutes > 0 ? `~${hours}h ${minutes}m left` : `~${hours}h left`
+}
+
 export default function ConnectionDetails() {
 	const navigate = useNavigate()
 	const [dialogOpen, setDialogOpen] = useState(false)
@@ -60,10 +70,10 @@ export default function ConnectionDetails() {
 	return (
 		<Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
 			<DialogTrigger asChild>
-				<Button className='cursor-pointer rounded-full bg-button-gradient backdrop-blur-xl'>
+				<Button className='cursor-pointer rounded-full h-9 pl-3.5 pr-4 gap-2 bg-button-gradient backdrop-blur-xl'>
 					<GradientBorderFromTop />
-					<WalletIcon className='w-5 h-5 text-[#969696]' />
-					<span className='text-[13px] text-white/80 font-[500]'>Connect</span>
+					<WalletIcon className='size-4 shrink-0 text-[#969696]' />
+					<span className='text-[13px] leading-none text-white/80 font-[500]'>Connect</span>
 				</Button>
 			</DialogTrigger>
 			<DialogContent
@@ -125,7 +135,7 @@ export default function ConnectionDetails() {
 											<div className='divide-y divide-white/6 overflow-hidden rounded-xl w-full h-fit bg-gradient-to-b from-[#241F1F] to-[#1A1616]'>
 												<Field label='Address' value={electrumConn?.host} />
 												<Field label='Port' value={electrumConn?.port?.toString()} />
-												<Field label='SSL' value={electrumConn?.ssl ? 'Enabled' : 'Disabled'} />
+												<Field label='SSL' value={electrumConn?.ssl ? 'Enabled' : 'Disabled'} copyable={false} />
 											</div>
 										</div>
 									</div>
@@ -152,10 +162,10 @@ export default function ConnectionDetails() {
 												<Button
 													type='button'
 													onClick={openElectrumSettings}
-													className='cursor-pointer rounded-full bg-[#F7931A] hover:bg-[#FF9F2D] text-[#171717] text-[13px] font-[600]'
+													className='cursor-pointer rounded-full h-9 pl-3.5 pr-4 gap-2 bg-[#F7931A] hover:bg-[#FF9F2D] text-[#171717] text-[13px] leading-none font-[600]'
 												>
-													<SettingsIcon className='w-4 h-4 mr-1.5 text-[#171717]' />
-													Open Interface Settings
+													<SettingsIcon className='size-4 shrink-0 text-[#171717]' />
+													<span>Open Interface Settings</span>
 												</Button>
 												<span className='text-white/45 text-[12px]'>
 													Or install a separate Electrum app (Electrs / Fulcrum) from the App Store.
@@ -207,7 +217,7 @@ export default function ConnectionDetails() {
 	)
 }
 
-function Field({label, value}: {label: string; value?: string}) {
+function Field({label, value, copyable = true}: {label: string; value?: string; copyable?: boolean}) {
 	const blank = !value // true when no data
 	const [open, setOpen] = useState(false)
 
@@ -233,27 +243,29 @@ function Field({label, value}: {label: string; value?: string}) {
 					{value}
 				</span>
 
-				<Popover open={open} onOpenChange={setOpen}>
-					<PopoverTrigger asChild>
-						<Button
-							type='button'
-							variant='ghost'
-							size='sm'
-							onClick={handleCopy}
-							disabled={blank} // disabled when no data
-							className='h-4 w-4 shrink-0 p-0 hover:bg-transparent'
+				{copyable && (
+					<Popover open={open} onOpenChange={setOpen}>
+						<PopoverTrigger asChild>
+							<Button
+								type='button'
+								variant='ghost'
+								size='sm'
+								onClick={handleCopy}
+								disabled={blank} // disabled when no data
+								className='h-4 w-4 shrink-0 p-0 hover:bg-transparent'
+							>
+								<Copy className='scale-75 text-white/70' />
+							</Button>
+						</PopoverTrigger>
+						<PopoverContent
+							side='top'
+							align='center'
+							className='w-auto rounded-md border border-white/20 bg-black/90 px-2 py-1 text-[12px] text-white'
 						>
-							<Copy className='scale-75 text-white/70' />
-						</Button>
-					</PopoverTrigger>
-					<PopoverContent
-						side='top'
-						align='center'
-						className='w-auto rounded-md border border-white/20 bg-black/90 px-2 py-1 text-[12px] text-white'
-					>
-						Copied!
-					</PopoverContent>
-				</Popover>
+							Copied!
+						</PopoverContent>
+					</Popover>
+				)}
 			</div>
 		</div>
 	)
@@ -311,13 +323,14 @@ function ElectrumSyncBanner({status}: {status: ElectrumStatus}) {
 	return (
 		<div className='rounded-xl bg-gradient-to-b from-[#241F1F] to-[#1A1616] border border-white/6 px-4 py-3.5 space-y-2'>
 			<div className='flex flex-wrap items-center justify-between gap-2 text-[12px]'>
-				<div className='flex items-center gap-2'>
+				<div className='flex flex-wrap items-center gap-2'>
 					<span
 						className={`inline-block h-2 w-2 rounded-full ${status.synced ? 'bg-emerald-400' : 'bg-[#F7931A] animate-pulse'}`}
 					/>
 					<span className='text-white font-[500]'>
 						{status.synced ? '100% Synchronized' : `Indexing · ${pctLabel}`}
 					</span>
+					{!status.synced && <span className='text-[#FF9F2D] font-[500]'>· {formatEta(status.etaSeconds)}</span>}
 					{!status.synced && status.tipHeight > 0 && (
 						<span className='text-white/50'>
 							(Block {status.blockHeight.toLocaleString()} / {status.tipHeight.toLocaleString()})
