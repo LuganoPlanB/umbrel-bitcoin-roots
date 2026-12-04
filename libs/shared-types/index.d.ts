@@ -134,6 +134,7 @@ export type ElectrumStatus = {
 	tipHeight: number
 	etaSeconds: number | null
 	indexSizeBytes: number
+	removableIndexSizeBytes: number
 	indexes: {
 		txindex: ElectrumIndexStatus | null
 		txoscriptindex: ElectrumIndexStatus | null

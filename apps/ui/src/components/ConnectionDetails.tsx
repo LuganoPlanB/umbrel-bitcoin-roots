@@ -2,8 +2,9 @@ import {useState} from 'react'
 import {useNavigate} from 'react-router-dom'
 import QrSvg from '@wojtekmaj/react-qr-svg'
 import copy from 'copy-to-clipboard'
-import {Copy, TriangleAlert, LockKeyhole, Settings as SettingsIcon, X as XIcon} from 'lucide-react'
+import {Copy, TriangleAlert, LockKeyhole, Settings as SettingsIcon, Trash2, X as XIcon} from 'lucide-react'
 import {motion, AnimatePresence} from 'framer-motion'
+import {toast} from 'sonner'
 
 import UmbrelLogo from '@/assets/umbrel-logo.svg?react'
 
@@ -27,7 +28,7 @@ import FadeScrollArea from '@/components/shared/FadeScrollArea'
 
 import type {ConnectionDetails as ConnectionDetailsType, ElectrumStatus} from '#types'
 import {useConnectionDetails} from '@/hooks/useConnectionDetails'
-import {useElectrumStatus} from '@/hooks/useElectrumStatus'
+import {useElectrumStatus, usePurgeElectrumIndexes} from '@/hooks/useElectrumStatus'
 
 function formatBytes(bytes: number): string {
 	if (bytes <= 0) return '0 B'
@@ -61,6 +62,7 @@ export default function ConnectionDetails() {
 	const details = data?.[tab]?.[net] ?? {}
 	const conn = details as Partial<ConnectionDetailsType['rpc']['tor']>
 	const electrumConn = data?.electrum?.[net]
+	const removableIndexBytes = electrumStatus?.removableIndexSizeBytes ?? 0
 
 	const openElectrumSettings = () => {
 		setDialogOpen(false)
@@ -172,6 +174,8 @@ export default function ConnectionDetails() {
 												</span>
 											</div>
 										</div>
+
+										{removableIndexBytes > 0 && <ElectrumCleanupCard bytes={removableIndexBytes} />}
 									</div>
 								)}
 							</TabsContent>
@@ -312,6 +316,75 @@ function QR({value}: {value?: string}) {
           vector-effect: non-scaling-stroke;
         }
       `}</style>
+		</div>
+	)
+}
+
+function ElectrumCleanupCard({bytes}: {bytes: number}) {
+	const [confirming, setConfirming] = useState(false)
+	const purge = usePurgeElectrumIndexes()
+
+	const handleDelete = () => {
+		purge.mutate(undefined, {
+			onSuccess: ({deletedBytes}) => {
+				setConfirming(false)
+				toast.success(`Deleted unused Electrum index files (${formatBytes(deletedBytes)} freed)`)
+			},
+			onError: (err) => {
+				setConfirming(false)
+				toast.error(err instanceof Error ? err.message : 'Failed to delete Electrum index files')
+			},
+		})
+	}
+
+	return (
+		<div className='flex flex-wrap items-center justify-between gap-3 rounded-xl bg-gradient-to-b from-[#241F1F] to-[#1A1616] border border-white/6 px-5 py-3.5'>
+			<div className='space-y-0.5'>
+				<p className='text-white/85 text-[13px] font-[500]'>
+					Unused Electrum index data on disk: <span className='text-[#FF9F2D]'>{formatBytes(bytes)}</span>
+				</p>
+				<p className='text-white/45 text-[12px]'>
+					Deletes <code className='text-white/65'>txoscriptindex</code> and{' '}
+					<code className='text-white/65'>txospenderindex</code> only (keeps{' '}
+					<code className='text-white/65'>txindex</code>).
+				</p>
+			</div>
+
+			{confirming ? (
+				<div className='flex items-center gap-2'>
+					<Button
+						type='button'
+						size='sm'
+						variant='ghost'
+						disabled={purge.isPending}
+						onClick={() => setConfirming(false)}
+						className='cursor-pointer rounded-full text-white/70 hover:text-white hover:bg-white/10 text-[12px]'
+					>
+						Cancel
+					</Button>
+					<Button
+						type='button'
+						size='sm'
+						variant='destructive'
+						disabled={purge.isPending}
+						onClick={handleDelete}
+						className='cursor-pointer rounded-full text-[12px] font-[500]'
+					>
+						{purge.isPending ? 'Deleting…' : 'Confirm Delete'}
+					</Button>
+				</div>
+			) : (
+				<Button
+					type='button'
+					size='sm'
+					variant='outline'
+					onClick={() => setConfirming(true)}
+					className='cursor-pointer rounded-full border-white/15 bg-white/5 hover:bg-red-500/15 hover:text-red-300 hover:border-red-400/30 text-white/80 text-[12px]'
+				>
+					<Trash2 className='size-3.5' />
+					<span>Delete Index Data</span>
+				</Button>
+			)}
 		</div>
 	)
 }

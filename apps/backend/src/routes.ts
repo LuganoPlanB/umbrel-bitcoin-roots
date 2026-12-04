@@ -67,8 +67,9 @@ export default fp(async (app: FastifyInstance) => {
 	const connectBase = `${BASE}/connect`
 	app.get(`${connectBase}/details`, connect.getConnectionDetails)
 
-	// built-in electrum status route
+	// built-in electrum status & index cleanup routes
 	app.get(`${BASE}/electrum/status`, electrum.getElectrumStatus)
+	app.delete(`${BASE}/electrum/indexes`, () => configMutationQueue.add(() => electrum.purgeElectrumIndexes()))
 
 	// config routes
 	const configBase = `${BASE}/config`

@@ -1,5 +1,5 @@
 import path from 'node:path'
-import {readdir, stat} from 'node:fs/promises'
+import {readdir, rm, stat} from 'node:fs/promises'
 
 import type {ElectrumIndexStatus, ElectrumStatus} from '#types'
 import {BITCOIN_DIR} from '../../lib/paths.js'
@@ -10,13 +10,14 @@ type RawIndexEntry = {synced?: boolean; best_block_height?: number}
 type RawIndexInfo = Record<string, RawIndexEntry>
 type RawBlockchainInfo = {blocks?: number; headers?: number; initialblockdownload?: boolean}
 
-const REQUIRED_INDEXES = ['txindex', 'txoscriptindex', 'txospenderindex'] as const
+const REMOVABLE_ELECTRUM_INDEXES = ['txoscriptindex', 'txospenderindex'] as const
 const SIZE_CACHE_TTL_MS = 60_000
 const ETA_WINDOW_MS = 180_000
 const ETA_MIN_SPAN_MS = 4_000
 
-let cachedSize: {chain: string; bytes: number; expiresAt: number} | undefined
-let pendingSize: Promise<number> | undefined
+type SizeSnapshot = {totalBytes: number; removableBytes: number}
+let cachedSize: {chain: string; snapshot: SizeSnapshot; expiresAt: number} | undefined
+let pendingSize: Promise<SizeSnapshot> | undefined
 let progressSamples: Array<{ts: number; blockHeight: number}> = []
 
 function estimateEtaSeconds(blockHeight: number, tipHeight: number, now = Date.now()): number | null {
@@ -95,25 +96,68 @@ async function directorySizeBytes(rootPath: string): Promise<number> {
 	return total
 }
 
-async function getElectrumIndexSizeBytes(chain: string): Promise<number> {
+async function getElectrumIndexSizes(chain: string): Promise<SizeSnapshot> {
 	const now = Date.now()
 	if (cachedSize && cachedSize.chain === chain && cachedSize.expiresAt > now) {
-		return cachedSize.bytes
+		return cachedSize.snapshot
 	}
 	if (pendingSize) return pendingSize
 
 	const indexesRoot = path.join(BITCOIN_DIR, chainSubdir(chain), 'indexes')
-	pendingSize = Promise.all(REQUIRED_INDEXES.map((name) => directorySizeBytes(path.join(indexesRoot, name))))
-		.then((sizes) => {
-			const total = sizes.reduce((sum, n) => sum + n, 0)
-			cachedSize = {chain, bytes: total, expiresAt: Date.now() + SIZE_CACHE_TTL_MS}
-			return total
+	pendingSize = Promise.all([
+		directorySizeBytes(path.join(indexesRoot, 'txindex')),
+		directorySizeBytes(path.join(indexesRoot, 'txoscriptindex')),
+		directorySizeBytes(path.join(indexesRoot, 'txospenderindex')),
+	])
+		.then(([txBytes, scriptBytes, spenderBytes]) => {
+			const removableBytes = scriptBytes + spenderBytes
+			const snapshot: SizeSnapshot = {totalBytes: txBytes + removableBytes, removableBytes}
+			cachedSize = {chain, snapshot, expiresAt: Date.now() + SIZE_CACHE_TTL_MS}
+			return snapshot
 		})
 		.finally(() => {
 			pendingSize = undefined
 		})
 
 	return pendingSize
+}
+
+export function invalidateElectrumIndexSizeCache(): void {
+	cachedSize = undefined
+}
+
+function conflictError(message: string): Error & {statusCode: number} {
+	const err = new Error(message) as Error & {statusCode: number}
+	err.statusCode = 409
+	return err
+}
+
+export async function purgeElectrumIndexes(): Promise<{deletedBytes: number}> {
+	const settings = await getSettings()
+	if (settings['electrum']) {
+		throw conflictError('Disable Built-in Electrum Server before deleting its index files.')
+	}
+
+	// Refuse deletion if bitcoind still has either Electrum-specific index loaded (e.g., via custom bitcoin.conf).
+	const activeIndexes = await rpcClient.command<RawIndexInfo>('getindexinfo').catch(() => ({}) as RawIndexInfo)
+	if (activeIndexes['txoscriptindex'] || activeIndexes['txospenderindex']) {
+		throw conflictError('Electrum indexes are still active in bitcoind; disable custom index flags before deleting.')
+	}
+
+	const chain = typeof settings['chain'] === 'string' ? settings['chain'] : 'main'
+	const indexesRoot = path.join(BITCOIN_DIR, chainSubdir(chain), 'indexes')
+	const sizes = await Promise.all(
+		REMOVABLE_ELECTRUM_INDEXES.map((name) => directorySizeBytes(path.join(indexesRoot, name))),
+	)
+	const deletedBytes = sizes.reduce((sum, n) => sum + n, 0)
+
+	await Promise.all(
+		REMOVABLE_ELECTRUM_INDEXES.map((name) => rm(path.join(indexesRoot, name), {recursive: true, force: true})),
+	)
+
+	invalidateElectrumIndexSizeCache()
+	progressSamples = []
+	return {deletedBytes}
 }
 
 function toIndexStatus(entry: RawIndexEntry | undefined): ElectrumIndexStatus | null {
@@ -127,8 +171,11 @@ function toIndexStatus(entry: RawIndexEntry | undefined): ElectrumIndexStatus | 
 export async function getElectrumStatus(): Promise<ElectrumStatus> {
 	const settings = await getSettings()
 	const enabled = Boolean(settings['electrum'])
+	const chain = typeof settings['chain'] === 'string' ? settings['chain'] : 'main'
+
 	if (!enabled) {
 		progressSamples = []
+		const sizes = await getElectrumIndexSizes(chain)
 		return {
 			enabled: false,
 			synced: false,
@@ -137,15 +184,15 @@ export async function getElectrumStatus(): Promise<ElectrumStatus> {
 			tipHeight: 0,
 			etaSeconds: null,
 			indexSizeBytes: 0,
+			removableIndexSizeBytes: sizes.removableBytes,
 			indexes: {txindex: null, txoscriptindex: null, txospenderindex: null},
 		}
 	}
 
-	const chain = typeof settings['chain'] === 'string' ? settings['chain'] : 'main'
-	const [indexInfo, chainInfo, indexSizeBytes] = await Promise.all([
+	const [indexInfo, chainInfo, sizes] = await Promise.all([
 		rpcClient.command<RawIndexInfo>('getindexinfo').catch(() => ({}) as RawIndexInfo),
 		rpcClient.command<RawBlockchainInfo>('getblockchaininfo').catch(() => ({}) as RawBlockchainInfo),
-		getElectrumIndexSizeBytes(chain),
+		getElectrumIndexSizes(chain),
 	])
 
 	const txindex = toIndexStatus(indexInfo['txindex'])
@@ -175,7 +222,8 @@ export async function getElectrumStatus(): Promise<ElectrumStatus> {
 		blockHeight: synced ? tipHeight : blockHeight,
 		tipHeight,
 		etaSeconds,
-		indexSizeBytes,
+		indexSizeBytes: sizes.totalBytes,
+		removableIndexSizeBytes: sizes.removableBytes,
 		indexes: {txindex, txoscriptindex, txospenderindex},
 	}
 }

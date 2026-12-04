@@ -1,4 +1,4 @@
-import {useQuery} from '@tanstack/react-query'
+import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
 
 import {api} from '@/lib/api'
 
@@ -16,6 +16,16 @@ export function useElectrumStatus(enabled = true) {
 			const status = query.state.data
 			if (!status?.enabled) return false
 			return status.synced ? 30_000 : 5_000
+		},
+	})
+}
+
+export function usePurgeElectrumIndexes() {
+	const qc = useQueryClient()
+	return useMutation({
+		mutationFn: () => api<{deletedBytes: number}>('/electrum/indexes', {method: 'DELETE'}),
+		onSuccess: () => {
+			void qc.invalidateQueries({queryKey: ['electrum', 'status']})
 		},
 	})
 }
