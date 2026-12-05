@@ -6,6 +6,8 @@ import fastifyStatic from '@fastify/static'
 import helmet from '@fastify/helmet'
 
 import {bootBitcoind, bitcoind} from './modules/bitcoind/bitcoind.js'
+import {stopElectrumProxy} from './modules/electrum/proxy.js'
+import {stopElectrumProgressSampler} from './modules/electrum/status.js'
 import {ensureDirs} from './lib/paths.js'
 import routes from './routes.js'
 
@@ -84,8 +86,12 @@ app
 // Log unhandled rejections
 process.on('unhandledRejection', (reason) => app.log.error({reason}, 'Unhandled rejection'))
 
-// Graceful shutdown of bitcoind
-// TODO: fix for dev: [tsx] Previous process hasn't exited yet. Force killing...
-const shutdown = () => bitcoind.stop().then(() => process.exit(0))
-process.on('SIGINT', shutdown)
-process.on('SIGTERM', shutdown)
+// Graceful shutdown of Electrum forwarder and bitcoind
+const shutdown = async () => {
+	stopElectrumProgressSampler()
+	await stopElectrumProxy().catch((err) => app.log.error({err}, 'Failed to stop Electrum forwarder'))
+	await bitcoind.stop()
+	process.exit(0)
+}
+process.on('SIGINT', () => void shutdown())
+process.on('SIGTERM', () => void shutdown())

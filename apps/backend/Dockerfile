@@ -18,16 +18,16 @@
 # architecture. Checksums are the SHA-512 digests published in the release's
 # signed SHA512SUMS manifest.
 # https://github.com/LuganoPlanB/bitcoin-roots
-FROM --platform=$BUILDPLATFORM debian:bookworm-slim AS bitcoind_30_3_roots_1
+FROM --platform=$BUILDPLATFORM debian:bookworm-slim AS bitcoind_32_1_roots_4
 ARG TARGETARCH
-ARG ROOTS_VERSION=30.3-roots.1
+ARG ROOTS_VERSION=32.1-roots.4
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates curl \
  && rm -rf /var/lib/apt/lists/*
 RUN set -eux; \
     case "${TARGETARCH}" in \
-      amd64) roots_arch='x86_64';  roots_sha512='9aa635a2aa680dcb5d1f872ec95b208cf6825dab14b86f1b721fbfebe1116ac4dd3405fadc33b5b5deac7eb6b1063a3b10c85de59bbd496664034034f88adddf' ;; \
-      arm64) roots_arch='aarch64'; roots_sha512='fa84500586028c625968e7de9c9a3533016ae8295c50af4bc28e26464d0161fda31bf4fd6f13e23c2072d9107a5b6410ad7d378cb5c32004cab58602fab9f201' ;; \
+      amd64) roots_arch='x86_64';  roots_sha512='8d3bae6f30b9d679feced3e8467910988353f6379f8e5ab2ad6413f5235afaf20178de0978df22b3421f449eb3bfe7000cc739f96b2129cea6dddc62df306c51' ;; \
+      arm64) roots_arch='aarch64'; roots_sha512='67fa9cc958915262fe70aa1b5f786864cb5dee33ccbb3255f52c2bd5b45560eb3e3b5b4fa926a3ce6908cf7c8f297fe93757ccf8adf08209c5c239056129ad63' ;; \
       *) echo "Unsupported TARGETARCH: ${TARGETARCH}" >&2; exit 1 ;; \
     esac; \
     curl -fsSL -o /tmp/bitcoin-roots.tar.gz "https://github.com/LuganoPlanB/bitcoin-roots/releases/download/v${ROOTS_VERSION}/bitcoin-roots-linux-${roots_arch}.tar.gz"; \
@@ -45,7 +45,7 @@ RUN set -eux; \
 ##########################################################
 # Roots release binaries require GLIBC >= 2.38 and GLIBCXX >= 3.4.32.
 # Pin Trixie explicitly: the unqualified Node slim image uses older libraries.
-FROM node:24.19.0-trixie-slim@sha256:ab3eebe934147fee049b5eb83c570f68c849a13c930bdfa482de99fcdfa3b3de AS deps
+FROM node:24.22.3-trixie-slim@sha256:4d00acb4bcc42c454c4eb801526f7ad7f772ea3bd4fd168c5cc2e384abcbb9d4 AS deps
 WORKDIR /repo
 
 # Copy only dependency manifests to keep this layer cache-friendly
@@ -74,11 +74,11 @@ VOLUME /data
 # - bitcoind: normal monolithic daemon
 # - bitcoin-cli: RPC client used by the backend and manual container execs
 # - bitcoin + bitcoin-node: multiprocess IPC mode
-RUN mkdir -p /opt/bitcoind/v30.3-roots.1
-COPY --from=bitcoind_30_3_roots_1 /bin/bitcoind         /opt/bitcoind/v30.3-roots.1/bitcoind
-COPY --from=bitcoind_30_3_roots_1 /bin/bitcoin-cli      /opt/bitcoind/v30.3-roots.1/bitcoin-cli
-COPY --from=bitcoind_30_3_roots_1 /bin/bitcoin          /opt/bitcoind/v30.3-roots.1/bitcoin
-COPY --from=bitcoind_30_3_roots_1 /usr/bin/bitcoin-node /opt/bitcoind/v30.3-roots.1/bitcoin-node
+RUN mkdir -p /opt/bitcoind/v32.1-roots.4
+COPY --from=bitcoind_32_1_roots_4 /bin/bitcoind         /opt/bitcoind/v32.1-roots.4/bitcoind
+COPY --from=bitcoind_32_1_roots_4 /bin/bitcoin-cli      /opt/bitcoind/v32.1-roots.4/bitcoin-cli
+COPY --from=bitcoind_32_1_roots_4 /bin/bitcoin          /opt/bitcoind/v32.1-roots.4/bitcoin
+COPY --from=bitcoind_32_1_roots_4 /usr/bin/bitcoin-node /opt/bitcoind/v32.1-roots.4/bitcoin-node
 
 # Give 1000:1000 write permissions to /opt/bitcoind itself so we can flip
 # the current-version symlink while the container runs as 1000:1000.
@@ -86,7 +86,7 @@ RUN chown 1000:1000 /opt/bitcoind
 
 # Symbolic links for default Bitcoin Roots binaries
 # By default we point to the latest version of Bitcoin Roots
-RUN ln -sfn /opt/bitcoind/v30.3-roots.1 /opt/bitcoind/current
+RUN ln -sfn /opt/bitcoind/v32.1-roots.4 /opt/bitcoind/current
 RUN ln -sfn /opt/bitcoind/current/bitcoind     /usr/local/bin/bitcoind
 RUN ln -sfn /opt/bitcoind/current/bitcoin-cli  /usr/local/bin/bitcoin-cli
 RUN ln -sfn /opt/bitcoind/current/bitcoin      /usr/local/bin/bitcoin
@@ -120,7 +120,7 @@ RUN tsc -b libs/shared-types libs/settings apps/backend \
 ########################################
 # runtime stage — final production image
 ########################################
-FROM node:24.19.0-trixie-slim@sha256:ab3eebe934147fee049b5eb83c570f68c849a13c930bdfa482de99fcdfa3b3de AS runtime
+FROM node:24.22.3-trixie-slim@sha256:4d00acb4bcc42c454c4eb801526f7ad7f772ea3bd4fd168c5cc2e384abcbb9d4 AS runtime
 WORKDIR /app
 
 # Install production dependencies only
@@ -145,11 +145,11 @@ COPY --from=app-builder /repo/libs/shared-types/dist ./libs/shared-types/dist
 # - bitcoind: normal monolithic daemon
 # - bitcoin-cli: RPC client used by the backend and manual container execs
 # - bitcoin + bitcoin-node: multiprocess IPC mode
-RUN mkdir -p /opt/bitcoind/v30.3-roots.1
-COPY --from=bitcoind_30_3_roots_1 /bin/bitcoind         /opt/bitcoind/v30.3-roots.1/bitcoind
-COPY --from=bitcoind_30_3_roots_1 /bin/bitcoin-cli      /opt/bitcoind/v30.3-roots.1/bitcoin-cli
-COPY --from=bitcoind_30_3_roots_1 /bin/bitcoin          /opt/bitcoind/v30.3-roots.1/bitcoin
-COPY --from=bitcoind_30_3_roots_1 /usr/bin/bitcoin-node /opt/bitcoind/v30.3-roots.1/bitcoin-node
+RUN mkdir -p /opt/bitcoind/v32.1-roots.4
+COPY --from=bitcoind_32_1_roots_4 /bin/bitcoind         /opt/bitcoind/v32.1-roots.4/bitcoind
+COPY --from=bitcoind_32_1_roots_4 /bin/bitcoin-cli      /opt/bitcoind/v32.1-roots.4/bitcoin-cli
+COPY --from=bitcoind_32_1_roots_4 /bin/bitcoin          /opt/bitcoind/v32.1-roots.4/bitcoin
+COPY --from=bitcoind_32_1_roots_4 /usr/bin/bitcoin-node /opt/bitcoind/v32.1-roots.4/bitcoin-node
 
 # Give 1000:1000 write permissions to /opt/bitcoind itself so we can flip
 # the current-version symlink while the container runs as 1000:1000.
@@ -157,7 +157,7 @@ RUN chown 1000:1000 /opt/bitcoind
 
 # Symbolic links for default Bitcoin Roots binaries
 # By default we point to the latest version of Bitcoin Roots
-RUN ln -sfn /opt/bitcoind/v30.3-roots.1 /opt/bitcoind/current
+RUN ln -sfn /opt/bitcoind/v32.1-roots.4 /opt/bitcoind/current
 RUN ln -sfn /opt/bitcoind/current/bitcoind     /usr/local/bin/bitcoind
 RUN ln -sfn /opt/bitcoind/current/bitcoin-cli  /usr/local/bin/bitcoin-cli
 RUN ln -sfn /opt/bitcoind/current/bitcoin      /usr/local/bin/bitcoin
@@ -179,8 +179,8 @@ ENV NODE_ENV=production
 ENV BITCOIN_DIR=/data/bitcoin
 ENV APP_STATE_DIR=/data/app
 
-# 3000 = HTTP API, 8332 = RPC, 8333 = P2P
-EXPOSE 3000 8332 8333
+# 3000 = HTTP API, 8332 = RPC, 8333 = P2P, 50003 = Electrum TCP forwarder
+EXPOSE 3000 8332 8333 50003
 # app and bitcoind data
 VOLUME /data
 
