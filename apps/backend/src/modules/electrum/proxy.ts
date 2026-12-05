@@ -1,4 +1,5 @@
 import net from 'node:net'
+import {startElectrumProgressSampler, stopElectrumProgressSampler} from './status.js'
 
 // Bitcoin Roots binds its built-in Electrum server strictly to IPv4 loopback (127.0.0.1:50001).
 // This lightweight TCP forwarder bridges the container interface (0.0.0.0:50003) and our Tor
@@ -91,7 +92,9 @@ export async function stopElectrumProxy(): Promise<void> {
 export async function syncElectrumProxy(enabled: boolean): Promise<void> {
 	if (enabled) {
 		await startElectrumProxy()
+		startElectrumProgressSampler()
 	} else {
+		stopElectrumProgressSampler()
 		await stopElectrumProxy()
 	}
 }

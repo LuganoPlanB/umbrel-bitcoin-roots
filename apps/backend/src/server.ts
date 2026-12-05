@@ -7,6 +7,12 @@ import helmet from '@fastify/helmet'
 
 import {bootBitcoind, bitcoind} from './modules/bitcoind/bitcoind.js'
 import {stopElectrumProxy} from './modules/electrum/proxy.js'
+<<<<<<< HEAD
+=======
+import {stopElectrumProgressSampler} from './modules/electrum/status.js'
+import {closeGeoTables} from './modules/peers/ip-to-location.js'
+import {stopTransactionSubscriber} from './modules/transactions/zmq-subscriber.js'
+>>>>>>> 8afb60d (feat(electrum): add tx-weighted progress/ETA, background sampler, and per-index status pills)
 import {ensureDirs} from './lib/paths.js'
 import routes from './routes.js'
 
@@ -87,6 +93,7 @@ process.on('unhandledRejection', (reason) => app.log.error({reason}, 'Unhandled 
 
 // Graceful shutdown of Electrum forwarder and bitcoind
 const shutdown = async () => {
+	stopElectrumProgressSampler()
 	await stopElectrumProxy().catch((err) => app.log.error({err}, 'Failed to stop Electrum forwarder'))
 	await bitcoind.stop()
 	process.exit(0)

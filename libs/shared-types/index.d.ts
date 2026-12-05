@@ -124,6 +124,7 @@ export type Stats = {
 export type ElectrumIndexStatus = {
 	synced: boolean
 	bestBlockHeight: number
+	progress: number
 }
 
 export type ElectrumStatus = {

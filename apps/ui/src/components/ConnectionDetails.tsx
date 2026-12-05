@@ -2,7 +2,7 @@ import {useState} from 'react'
 import {useNavigate} from 'react-router-dom'
 import QrSvg from '@wojtekmaj/react-qr-svg'
 import copy from 'copy-to-clipboard'
-import {Copy, TriangleAlert, LockKeyhole, Settings as SettingsIcon, Trash2, X as XIcon} from 'lucide-react'
+import {Check, Copy, TriangleAlert, LockKeyhole, Settings as SettingsIcon, Trash2, X as XIcon} from 'lucide-react'
 import {motion, AnimatePresence} from 'framer-motion'
 import {toast} from 'sonner'
 
@@ -41,7 +41,13 @@ function formatBytes(bytes: number): string {
 function formatEta(seconds: number | null | undefined): string {
 	if (seconds === null || seconds === undefined || !Number.isFinite(seconds)) return 'Estimating…'
 	if (seconds < 60) return '< 1m left'
-	const totalMinutes = Math.ceil(seconds / 60)
+	let totalMinutes = Math.ceil(seconds / 60)
+	// Round into stable buckets so the estimate stays steady instead of jittering every poll
+	if (totalMinutes >= 120) {
+		totalMinutes = Math.round(totalMinutes / 15) * 15
+	} else if (totalMinutes >= 30) {
+		totalMinutes = Math.round(totalMinutes / 5) * 5
+	}
 	if (totalMinutes < 60) return `~${totalMinutes}m left`
 	const hours = Math.floor(totalMinutes / 60)
 	const minutes = totalMinutes % 60
@@ -392,23 +398,23 @@ function ElectrumCleanupCard({bytes}: {bytes: number}) {
 function ElectrumSyncBanner({status}: {status: ElectrumStatus}) {
 	const pct = Math.min(100, Math.max(0, status.progress * 100))
 	const pctLabel = status.synced ? '100%' : `${pct.toFixed(1)}%`
+	const indexRows = [
+		{key: 'txindex', label: 'txindex', data: status.indexes.txindex},
+		{key: 'txoscriptindex', label: 'txoscriptindex', data: status.indexes.txoscriptindex},
+		{key: 'txospenderindex', label: 'txospenderindex', data: status.indexes.txospenderindex},
+	]
 
 	return (
-		<div className='rounded-xl bg-gradient-to-b from-[#241F1F] to-[#1A1616] border border-white/6 px-4 py-3.5 space-y-2'>
+		<div className='rounded-xl bg-gradient-to-b from-[#241F1F] to-[#1A1616] border border-white/6 px-4 py-3.5 space-y-2.5'>
 			<div className='flex flex-wrap items-center justify-between gap-2 text-[12px]'>
 				<div className='flex flex-wrap items-center gap-2'>
 					<span
 						className={`inline-block h-2 w-2 rounded-full ${status.synced ? 'bg-emerald-400' : 'bg-[#F7931A] animate-pulse'}`}
 					/>
 					<span className='text-white font-[500]'>
-						{status.synced ? '100% Synchronized' : `Indexing · ${pctLabel}`}
+						{status.synced ? '100% Synchronized' : `Building Electrum Indexes · ${pctLabel}`}
 					</span>
 					{!status.synced && <span className='text-[#FF9F2D] font-[500]'>· {formatEta(status.etaSeconds)}</span>}
-					{!status.synced && status.tipHeight > 0 && (
-						<span className='text-white/50'>
-							(Block {status.blockHeight.toLocaleString()} / {status.tipHeight.toLocaleString()})
-						</span>
-					)}
 				</div>
 				{status.indexSizeBytes > 0 && (
 					<span className='text-white/60'>Index DB: {formatBytes(status.indexSizeBytes)}</span>
@@ -425,9 +431,41 @@ function ElectrumSyncBanner({status}: {status: ElectrumStatus}) {
 			</div>
 
 			{!status.synced && (
-				<p className='text-[11px] text-white/50'>
-					Wallet connections become ready once txindex, txoscriptindex, and txospenderindex reach 100%.
-				</p>
+				<div className='space-y-1.5'>
+					<div className='flex flex-wrap items-center gap-2 text-[11px]'>
+						{indexRows.map(({key, label, data}) => {
+							const done = Boolean(data?.synced)
+							const idxPct = data ? `${Math.min(99.9, Math.max(0, data.progress * 100)).toFixed(1)}%` : 'Starting…'
+							const tooltip =
+								data && status.tipHeight > 0
+									? `Block ${data.bestBlockHeight.toLocaleString()} / ${status.tipHeight.toLocaleString()}`
+									: undefined
+							return (
+								<span
+									key={key}
+									title={tooltip}
+									className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 border ${
+										done
+											? 'bg-emerald-500/10 border-emerald-400/20 text-emerald-300'
+											: 'bg-white/5 border-white/10 text-white/70'
+									}`}
+								>
+									{done ? (
+										<Check className='size-3 text-emerald-400' />
+									) : (
+										<span className='inline-block h-1.5 w-1.5 rounded-full bg-[#F7931A]' />
+									)}
+									<span>{label}</span>
+									<span className={done ? 'text-emerald-300/80' : 'text-white/50'}>{done ? '100%' : idxPct}</span>
+								</span>
+							)
+						})}
+					</div>
+					<p className='text-[11px] text-white/50'>
+						All 3 indexes build in parallel. Wallets can connect once all 3 reach 100% (estimate weighted by transaction
+						volume).
+					</p>
+				</div>
 			)}
 		</div>
 	)
