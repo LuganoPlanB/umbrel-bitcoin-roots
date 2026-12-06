@@ -25,13 +25,18 @@ export function calcSyncPercent(syncStatus?: SyncStatus): number {
 }
 
 export type SyncStage =
+	| 'loading' // initial /rpc/sync query has not resolved yet
 	| 'pre-headers' // pre-synchronizing blockheaders
 	| 'headers' // synchronizing blockheaders
 	| 'IBD' // initial block download
 	| 'synced' // may not be 100% but we're out of IBD
 
+export function isSyncingStage(stage: SyncStage): boolean {
+	return stage === 'pre-headers' || stage === 'headers' || stage === 'IBD'
+}
+
 export function syncStage(syncStatus?: SyncStatus): SyncStage {
-	if (!syncStatus) return 'pre-headers'
+	if (!syncStatus) return 'loading'
 
 	const {blockHeight, validatedHeaderHeight, isInitialBlockDownload} = syncStatus
 

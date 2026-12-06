@@ -12,6 +12,7 @@ import * as transactions from './modules/transactions/transactions.js'
 import * as sync from './modules/sync/sync.js'
 import * as stats from './modules/stats/stats.js'
 import * as connect from './modules/connect/connect.js'
+import * as electrum from './modules/electrum/status.js'
 import * as config from './modules/config/config.js'
 import * as widgets from './modules/widgets/widgets.js'
 
@@ -65,6 +66,10 @@ export default fp(async (app: FastifyInstance) => {
 	// connect routes
 	const connectBase = `${BASE}/connect`
 	app.get(`${connectBase}/details`, connect.getConnectionDetails)
+
+	// built-in electrum status & index cleanup routes
+	app.get(`${BASE}/electrum/status`, electrum.getElectrumStatus)
+	app.delete(`${BASE}/electrum/indexes`, () => configMutationQueue.add(() => electrum.purgeElectrumIndexes()))
 
 	// config routes
 	const configBase = `${BASE}/config`

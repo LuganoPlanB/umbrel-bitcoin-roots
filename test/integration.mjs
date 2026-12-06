@@ -117,13 +117,14 @@ await exchange(9051, 'AUTHENTICATE "' + process.env.TOR_CONTROL_PASSWORD + '"\\r
 		const result = details()
 		assert.match(result.p2p.tor.host, /^[a-z2-7]{56}\.onion$/)
 		assert.match(result.rpc.tor.host, /^[a-z2-7]{56}\.onion$/)
+		assert.match(result.electrum.tor.host, /^[a-z2-7]{56}\.onion$/)
 		return result
 	})
-	// Use the real settings API to enable incoming Tor and proxy clearnet traffic.
+	// Use the real settings API to enable incoming Tor, proxy clearnet traffic, and built-in Electrum server.
 	node(`const r = await fetch('http://127.0.0.1:3000/api/config/settings', {
   method: 'PATCH', headers: {'Content-Type': 'application/json'},
-  body: JSON.stringify({listen: ['tor'], proxy: true})
-}); if (!r.ok) throw new Error('Settings HTTP ' + r.status);`)
+  body: JSON.stringify({listen: ['tor'], proxy: true, electrum: true})
+}); if (!r.ok) throw new Error('Settings HTTP ' + r.status + ': ' + await r.text());`)
 	await until(() => {
 		const updated = rpc('getnetworkinfo')
 		assert.equal(updated.networks.find((entry) => entry.name === 'ipv4').proxy, '10.21.120.9:9050')
@@ -131,7 +132,43 @@ await exchange(9051, 'AUTHENTICATE "' + process.env.TOR_CONTROL_PASSWORD + '"\\r
 	node(`import {readFileSync} from 'node:fs'; import assert from 'node:assert/strict';
 const conf = readFileSync('/data/bitcoin/umbrel-bitcoin.conf', 'utf8');
 assert.ok(conf.includes('torcontrol=10.21.120.9:9051'));
-assert.ok(conf.includes('listenonion=1'));`)
+assert.ok(conf.includes('listenonion=1'));
+assert.ok(conf.includes('electrum=1'));
+assert.ok(conf.includes('txindex=1'));
+assert.ok(conf.includes('txoscriptindex=1'));
+assert.ok(conf.includes('txospenderindex=1'));`)
+	// Verify built-in Electrum status endpoint and real Electrum JSON-RPC handshake through our TCP forwarder (port 50003).
+	await until(() => {
+		const status = JSON.parse(
+			node(
+				`const r = await fetch('http://127.0.0.1:3000/api/electrum/status'); if (!r.ok) throw new Error('HTTP ' + r.status); console.log(JSON.stringify(await r.json()));`,
+			),
+		)
+		assert.equal(status.enabled, true)
+		assert.equal(status.indexes.txindex?.synced, true)
+		assert.equal(status.indexes.txoscriptindex?.synced, true)
+		assert.equal(status.indexes.txospenderindex?.synced, true)
+	})
+	await until(() => {
+		const reply = JSON.parse(
+			node(`
+import net from 'node:net';
+const out = await new Promise((resolve, reject) => {
+  const s = net.connect(50003, '127.0.0.1', () => s.write('{"id":1,"method":"server.version","params":["roots-ci","1.4"]}\\n'));
+  let buf = '';
+  s.setTimeout(5000, () => s.destroy(new Error('Electrum timeout')));
+  s.on('error', reject);
+  s.on('data', (chunk) => {
+    buf += chunk.toString('utf8');
+    if (buf.includes('\\n')) { s.end(); resolve(buf.trim()); }
+  });
+});
+console.log(out);
+`),
+		)
+		assert.equal(reply.id, 1)
+		assert.ok(Array.isArray(reply.result), `unexpected Electrum server.version reply: ${JSON.stringify(reply)}`)
+	})
 	compose('restart', 'tor')
 	await until(() =>
 		assert.equal(compose('exec', '-T', 'tor', 'cat', '/data/tor/p2p/hostname').trim(), first.p2p.tor.host),
