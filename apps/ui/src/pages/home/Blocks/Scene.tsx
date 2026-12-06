@@ -2,7 +2,7 @@ import {useState, useEffect, useRef, useMemo} from 'react'
 import {useThree} from '@react-three/fiber'
 
 import {useSyncStatus} from '@/hooks/useSyncStatus'
-import {syncStage} from '@/lib/sync-progress'
+import {isSyncingStage, syncStage} from '@/lib/sync-progress'
 import {useBlocks} from '@/hooks/useBlocks'
 
 import {AnimatedCube} from './AnimatedCube'
@@ -14,40 +14,72 @@ import {ANIMATION_CONFIG} from './animation.config'
 import type {Block} from '#types'
 import type {CubeData} from './types'
 
-export function Scene() {
+const LOADING_SLOT_KEYS = Array.from({length: DISPLAY_CONFIG.MAX_CUBES}, (_, i) => `loading-${i}`)
+
+function buildInitialCubes(blocks: Block[]): CubeData[] {
+	return Array.from({length: Math.min(DISPLAY_CONFIG.MAX_CUBES, blocks.length)}, (_, i) => ({
+		key: `initial-${i}`,
+		block: blocks[i],
+		animationState: {phase: 'idle', startTime: 0},
+	}))
+}
+
+export function Scene({onReady}: {onReady?: () => void}) {
 	const {clock} = useThree()
-	const [cubes, setCubes] = useState<CubeData[]>([])
-	const prevBlocksRef = useRef<Block[]>([])
 	const globalMouse = useGlobalMouse()
 	const syncProgress = useSyncProgress()
 
 	// Sync status and blocks
 	const {data: syncStatus} = useSyncStatus()
 	const stage = syncStage(syncStatus)
-	const {data: rawBlocks = [], isLoading: isLoadingBlocks} = useBlocks({limit: 5, stage})
+	const {data: rawBlocks = []} = useBlocks({limit: 5, stage})
 	// REST returns oldest-first (for charts). Reverse to newest-first for the cube layout
 	// where the newest block enters from the left and old blocks slide right.
 	// Memoized to keep a stable reference — without this, the useEffects below that depend
 	// on `blocks` would re-fire on every render (new array from .reverse()).
 	const blocks = useMemo(() => [...rawBlocks].reverse(), [rawBlocks])
-	const isLoading = stage === 'pre-headers' || stage === 'headers' || stage === 'IBD' || isLoadingBlocks
 
-	// Initialize cubes
+	const isSyncing = isSyncingStage(stage)
+	const hasBlocks = blocks.length > 0
+
+	// Preserve IBD sync cubes while transitioning IBD -> synced until the first blocks arrive
+	const wasSyncingRef = useRef(false)
+	if (isSyncing) wasSyncingRef.current = true
+	if (hasBlocks) wasSyncingRef.current = false
+
+	const showSyncCubes = isSyncing || (wasSyncingRef.current && !hasBlocks)
+	const isWaitingInitialData = !showSyncCubes && !hasBlocks
+
+	const [cubes, setCubes] = useState<CubeData[]>(() => (hasBlocks ? buildInitialCubes(blocks) : []))
+	const prevBlocksRef = useRef<Block[]>(hasBlocks ? [...blocks] : [])
+	const hasNotifiedReadyRef = useRef(false)
+
+	// Notify parent after WebGL has rendered at least one ready frame so the canvas fades in cleanly
 	useEffect(() => {
-		if (cubes.length === 0) {
-			setCubes(
-				Array.from({length: DISPLAY_CONFIG.MAX_CUBES}, (_, i) => ({
-					key: `initial-${i}`,
-					block: blocks[i],
-					animationState: {phase: 'idle', startTime: 0},
-				})),
-			)
+		if (isWaitingInitialData || hasNotifiedReadyRef.current) return
+		let innerRaf = 0
+		const outerRaf = requestAnimationFrame(() => {
+			innerRaf = requestAnimationFrame(() => {
+				hasNotifiedReadyRef.current = true
+				onReady?.()
+			})
+		})
+		return () => {
+			cancelAnimationFrame(outerRaf)
+			if (innerRaf) cancelAnimationFrame(innerRaf)
 		}
-	}, [cubes.length, blocks])
+	}, [isWaitingInitialData, onReady])
+
+	// Initialize cubes once real blocks arrive (never initialize empty block: undefined cubes)
+	useEffect(() => {
+		if (cubes.length === 0 && hasBlocks) {
+			setCubes(buildInitialCubes(blocks))
+		}
+	}, [cubes.length, hasBlocks, blocks])
 
 	// Handle new blocks
 	useEffect(() => {
-		if (isLoading || blocks.length === 0) return
+		if (showSyncCubes || !hasBlocks) return
 
 		// Check for new block
 		const hasNewBlock = prevBlocksRef.current.length > 0 && blocks[0]?.height !== prevBlocksRef.current[0]?.height
@@ -122,11 +154,11 @@ export function Scene() {
 		prevBlocksRef.current = [...blocks]
 
 		return () => clearTimeout(cleanupTimer)
-	}, [blocks, isLoading, clock])
+	}, [blocks, hasBlocks, showSyncCubes, clock])
 
 	// Update blocks data for non-animating cubes
 	useEffect(() => {
-		if (!isLoading && blocks.length > 0) {
+		if (!showSyncCubes && hasBlocks) {
 			setCubes((prevCubes) =>
 				prevCubes.map((cube, i) => {
 					// Only update block data if not animating
@@ -137,7 +169,12 @@ export function Scene() {
 				}),
 			)
 		}
-	}, [blocks, isLoading])
+	}, [blocks, hasBlocks, showSyncCubes])
+
+	let renderedCubes = cubes
+	if (renderedCubes.length === 0 && hasBlocks) {
+		renderedCubes = buildInitialCubes(blocks)
+	}
 
 	// Render cubes
 	return (
@@ -145,26 +182,38 @@ export function Scene() {
 			<ambientLight intensity={0.8} />
 			<directionalLight position={[5, 8, 3]} intensity={1.5} />
 
-			{(isLoading ? Array.from({length: DISPLAY_CONFIG.MAX_CUBES}) : cubes).map((cube, index) => {
-				const baseX = (index - 2) * (DISPLAY_CONFIG.CUBE_SIZE + DISPLAY_CONFIG.GAP)
-
-				return (
-					<AnimatedCube
-						key={isLoading ? `loading-${index}` : (cube as CubeData).key}
-						index={index}
-						baseX={baseX}
-						block={isLoading ? undefined : (cube as CubeData)?.block}
-						isLoading={isLoading}
-						animationState={
+			{showSyncCubes &&
+				LOADING_SLOT_KEYS.map((slotKey, index) => {
+					const baseX = (index - 2) * (DISPLAY_CONFIG.CUBE_SIZE + DISPLAY_CONFIG.GAP)
+					return (
+						<AnimatedCube
+							key={slotKey}
+							index={index}
+							baseX={baseX}
 							isLoading
-								? {phase: 'idle', startTime: 0}
-								: (cube as CubeData)?.animationState || {phase: 'idle', startTime: 0}
-						}
-						globalMouse={globalMouse}
-						syncProgress={syncProgress}
-					/>
-				)
-			})}
+							animationState={{phase: 'idle', startTime: 0}}
+							globalMouse={globalMouse}
+							syncProgress={syncProgress}
+						/>
+					)
+				})}
+
+			{!showSyncCubes &&
+				renderedCubes.map((cube, index) => {
+					const baseX = (index - 2) * (DISPLAY_CONFIG.CUBE_SIZE + DISPLAY_CONFIG.GAP)
+					return (
+						<AnimatedCube
+							key={cube.key}
+							index={index}
+							baseX={baseX}
+							block={cube.block}
+							isLoading={false}
+							animationState={cube.animationState}
+							globalMouse={globalMouse}
+							syncProgress={syncProgress}
+						/>
+					)
+				})}
 		</>
 	)
 }

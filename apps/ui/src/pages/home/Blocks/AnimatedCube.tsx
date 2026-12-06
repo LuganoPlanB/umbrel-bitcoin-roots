@@ -6,6 +6,7 @@ import {configureTextBuilder} from 'troika-three-text'
 import prettyBytes from 'pretty-bytes'
 import prettyMs from 'pretty-ms'
 
+import {isSyncingStage} from '@/lib/sync-progress'
 import {Transactions} from './Transactions'
 import {createLiquidMaterial} from './liquidMaterial'
 import {DISPLAY_CONFIG} from './display.config'
@@ -542,7 +543,7 @@ export function AnimatedCube({
 					</mesh>
 
 					{/* Liquid effect */}
-					{loadingLiquidOpacityRef.current > 0 && (
+					{isSyncingStage(syncProgress.stage) && (
 						<mesh position={[0, 0, DISPLAY_CONFIG.PLANE_Z + 0.03]}>
 							<planeGeometry args={[faceSize * 0.9, faceSize * 0.9]} />
 							<primitive object={liquidMaterial} attach='material' />
