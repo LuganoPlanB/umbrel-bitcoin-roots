@@ -151,3 +151,161 @@ export type ConnectionDetails = {
 		}
 	}
 }
+
+export type WalletScanState =
+	| {
+			duration: number
+			progress: number
+	  }
+	| false
+
+export type WalletSummary = {
+	name: string
+	watchOnly: boolean
+	descriptors: boolean
+	scriptType: 'taproot' | 'segwit' | 'nested-segwit' | 'multisig' | 'descriptor'
+	balanceBtc: number
+	unconfirmedBalanceBtc: number
+	immatureBalanceBtc: number
+	txCount: number
+	utxoCount: number
+	scanning: WalletScanState
+	publicDescriptor: string | null
+}
+
+export type WalletListResponse = {
+	wallets: WalletSummary[]
+	unloadedWallets: string[]
+	pruned: boolean
+	pruneHeight: number
+	chain: string
+	tipHeight: number
+}
+
+export type WalletTransaction = {
+	txid: string
+	category: 'receive' | 'send' | 'other'
+	amountBtc: number
+	feeBtc: number | null
+	confirmations: number
+	blockHeight: number | null
+	time: number
+	address: string
+	label: string
+	replaceable: boolean
+}
+
+export type WalletUtxo = {
+	txid: string
+	vout: number
+	address: string
+	label: string
+	amountBtc: number
+	amountSat: number
+	confirmations: number
+	safe: boolean
+	locked: boolean
+	reused: boolean
+	desc: string
+}
+
+export type WalletReceiveAddress = {
+	address: string
+	label: string
+	desc: string
+	derivationPath: string
+}
+
+export type WalletAddressEntry = {
+	address: string
+	label: string
+	totalReceivedBtc: number
+	txCount: number
+	used: boolean
+}
+
+export type WalletFeeEstimates = {
+	fastestSatVb: number
+	halfHourSatVb: number
+	hourSatVb: number
+	economySatVb: number
+	minRelaySatVb: number
+}
+
+export type WalletPsbtBuildRequest = {
+	recipients: {address: string; amountBtc: number}[]
+	feeRateSatVb: number
+	replaceable?: boolean
+	psbtVersion?: 0 | 2
+	selectedInputs?: {txid: string; vout: number}[]
+	subtractFeeFromOutput?: number | null
+}
+
+export type WalletPsbtBuildResponse = {
+	psbt: string
+	feeBtc: number
+	feeSat: number
+	changePosition: number
+	psbtVersion: 0 | 2
+	vsize: number | null
+	feeRateSatVb: number
+	outputs: {address: string; amountBtc: number; isChange: boolean}[]
+}
+
+export type WalletPsbtInspectResponse = {
+	txid: string
+	psbtVersion: number
+	vsize: number | null
+	feeSat: number | null
+	feeRateSatVb: number | null
+	rbf: boolean
+	complete: boolean
+	nextStep: string
+	signaturesCollected: number
+	inputs: {
+		txid: string
+		vout: number
+		amountBtc: number | null
+		address: string | null
+		signed: boolean
+	}[]
+	outputs: {
+		address: string | null
+		amountBtc: number
+		type: string
+	}[]
+}
+
+export type WalletPsbtBroadcastResponse = {
+	txid: string
+	vsize: number | null
+	feeSat: number | null
+}
+
+export type WalletBip322VerifyResponse = {
+	valid: boolean
+	address: string
+	scriptType: string
+	note: string
+}
+
+export type WalletRawTxPreviewResponse = {
+	txid: string
+	vsize: number
+	weight: number
+	allowed: boolean
+	rejectReason: string | null
+	feeSat: number | null
+	outputs: {address: string | null; amountBtc: number}[]
+}
+
+export type WalletNotifyEvent = {
+	type: 'tx'
+	wallet: string
+	txid: string
+	category: 'receive' | 'send' | 'other'
+	amountBtc: number
+	confirmations: number
+	blockHeight: number | null
+	time: number
+}
