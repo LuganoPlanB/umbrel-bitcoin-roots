@@ -8,18 +8,27 @@ import {Textarea} from '@/components/ui/textarea'
 
 import {useBroadcastRawTx, useInspectPsbt, usePreviewRawTx, useVerifyBip322} from '@/hooks/useWallet'
 import {formatBtc, truncateMiddle} from '@/lib/wallet-import'
+import {
+	WALLET_BTN_PRIMARY,
+	WALLET_BTN_SECONDARY,
+	WALLET_INPUT,
+	WALLET_INSET,
+	WALLET_PANEL,
+	WALLET_SEGMENT_ACTIVE,
+	WALLET_SEGMENT_IDLE,
+	WALLET_SEGMENT_WRAP,
+	WALLET_TEXTAREA,
+} from './styles'
 
 import type {WalletBip322VerifyResponse, WalletPsbtInspectResponse, WalletRawTxPreviewResponse} from '#types'
 
 export function WalletTools() {
-	// Left panel: BIP322 message verification (works wallet-free)
 	const [address, setAddress] = useState('')
 	const [message, setMessage] = useState('')
 	const [signature, setSignature] = useState('')
 	const [verifyResult, setVerifyResult] = useState<WalletBip322VerifyResponse | null>(null)
 	const verifyBip322 = useVerifyBip322()
 
-	// Right panel: PSBT Inspector & Raw Tx Policy Test / Broadcaster
 	const [inspectorMode, setInspectorMode] = useState<'psbt' | 'rawtx'>('psbt')
 	const [inspectorInput, setInspectorInput] = useState('')
 	const [psbtInfo, setPsbtInfo] = useState<WalletPsbtInspectResponse | null>(null)
@@ -60,7 +69,7 @@ export function WalletTools() {
 		if (!inspectorInput.trim()) return
 		try {
 			const res = await broadcastRawTx.mutateAsync(inspectorInput.trim())
-			toast.success('Raw transaction broadcast!', {description: truncateMiddle(res.txid, 12, 10)})
+			toast.success('Raw transaction broadcast', {description: truncateMiddle(res.txid, 12, 10)})
 			setRawTxInfo(null)
 			setInspectorInput('')
 		} catch (err) {
@@ -71,23 +80,17 @@ export function WalletTools() {
 	return (
 		<div className='grid grid-cols-1 md:grid-cols-2 gap-4'>
 			{/* Panel A: BIP322 Message Verification */}
-			<form
-				onSubmit={handleVerify}
-				className='rounded-2xl bg-[#191616]/85 border border-white/10 p-4 flex flex-col gap-3'
-			>
-				<div className='flex items-center justify-between gap-2'>
-					<div className='flex items-center gap-2'>
-						<ShieldCheck className='w-4 h-4 text-[#FF9F2D]' />
-						<h3 className='font-outfit text-[16px] font-[500] text-white'>BIP322 Message Verification</h3>
-					</div>
+			<form onSubmit={handleVerify} className={`${WALLET_PANEL} p-4 sm:p-5 flex flex-col gap-3.5`}>
+				<div className='flex items-center gap-2'>
+					<ShieldCheck className='size-4 text-[#FF9F2D]' />
+					<h3 className='font-outfit text-[16px] font-[500] text-white'>BIP322 Verification</h3>
 				</div>
-				<span className='inline-flex items-center gap-1.5 w-fit rounded-full bg-white/5 border border-white/10 px-2.5 py-0.5 text-[11px] text-white/65'>
-					<span className='w-1.5 h-1.5 rounded-full bg-[#3DD68C]' />
-					Native P2WPKH, P2WSH, P2TR &amp; Legacy P2PKH
-				</span>
+				<p className='text-[12px] text-white/50 leading-relaxed'>
+					Verify BIP322 simple proofs for native P2WPKH, P2WSH, and P2TR (plus legacy P2PKH) locally on your node.
+				</p>
 
-				<div className='flex flex-col gap-1'>
-					<label htmlFor='bip322-address' className='text-[11px] text-white/60'>
+				<div className='flex flex-col gap-1.5'>
+					<label htmlFor='bip322-address' className='text-[12px] font-[500] text-white/70'>
 						Bitcoin Address
 					</label>
 					<Input
@@ -96,12 +99,12 @@ export function WalletTools() {
 						onChange={(e) => setAddress(e.target.value)}
 						placeholder='bc1p... or bc1q...'
 						required
-						className='bg-[#141111] border-white/10 font-mono text-[12px] text-white placeholder:text-white/30'
+						className={`${WALLET_INPUT} h-9 font-mono text-[12px]`}
 					/>
 				</div>
 
-				<div className='flex flex-col gap-1'>
-					<label htmlFor='bip322-message' className='text-[11px] text-white/60'>
+				<div className='flex flex-col gap-1.5'>
+					<label htmlFor='bip322-message' className='text-[12px] font-[500] text-white/70'>
 						Message
 					</label>
 					<Input
@@ -110,13 +113,13 @@ export function WalletTools() {
 						onChange={(e) => setMessage(e.target.value)}
 						placeholder='Proof of ownership...'
 						required
-						className='bg-[#141111] border-white/10 text-[12px] text-white placeholder:text-white/30'
+						className={`${WALLET_INPUT} h-9 text-[12px]`}
 					/>
 				</div>
 
-				<div className='flex flex-col gap-1'>
-					<label htmlFor='bip322-sig' className='text-[11px] text-white/60'>
-						BIP322 / Compact Signature
+				<div className='flex flex-col gap-1.5'>
+					<label htmlFor='bip322-sig' className='text-[12px] font-[500] text-white/70'>
+						Signature
 					</label>
 					<Textarea
 						id='bip322-sig'
@@ -125,50 +128,45 @@ export function WalletTools() {
 						rows={2}
 						placeholder='smp... or Base64 signature'
 						required
-						className='bg-[#141111] border-white/10 font-mono text-[12px] text-white placeholder:text-white/30'
+						className={`${WALLET_TEXTAREA} font-mono text-[12px] min-h-[68px]`}
 					/>
 				</div>
 
-				<Button
-					type='submit'
-					variant='outline'
-					disabled={verifyBip322.isPending}
-					className='rounded-xl border-[#F7931A]/40 bg-[#F7931A]/10 hover:bg-[#F7931A]/20 text-[#FF9F2D] text-[13px]'
-				>
+				<Button type='submit' disabled={verifyBip322.isPending} className={`${WALLET_BTN_PRIMARY} w-full mt-auto`}>
 					{verifyBip322.isPending ? 'Verifying...' : 'Verify Signature'}
 				</Button>
 
 				{verifyResult && (
 					<div
-						className={`rounded-xl px-3 py-2.5 text-[12px] border flex items-start gap-2 ${
+						className={`rounded-xl px-3.5 py-2.5 text-[12px] border flex items-start gap-2 ${
 							verifyResult.valid
-								? 'bg-[#3DD68C]/12 border-[#3DD68C]/30 text-[#3DD68C]'
-								: 'bg-[#E15364]/12 border-[#E15364]/30 text-[#E15364]'
+								? 'bg-[#3DD68C]/10 border-[#3DD68C]/30 text-[#3DD68C]'
+								: 'bg-[#E15364]/10 border-[#E15364]/30 text-[#E15364]'
 						}`}
 					>
 						{verifyResult.valid ? (
-							<CheckCircle2 className='w-4 h-4 shrink-0 mt-0.5' />
+							<CheckCircle2 className='size-4 shrink-0 mt-0.5' />
 						) : (
-							<XCircle className='w-4 h-4 shrink-0 mt-0.5' />
+							<XCircle className='size-4 shrink-0 mt-0.5' />
 						)}
 						<div>
-							<div className='font-medium'>
+							<div className='font-[500]'>
 								{verifyResult.valid ? `Valid Signature · ${verifyResult.scriptType}` : 'Invalid Signature'}
 							</div>
-							<div className='text-[11px] opacity-80 mt-0.5'>{verifyResult.note}</div>
+							<div className='text-[11px] opacity-80 mt-0.5 leading-snug'>{verifyResult.note}</div>
 						</div>
 					</div>
 				)}
 			</form>
 
 			{/* Panel B: PSBT Inspector & Raw Tx Policy Test / Broadcaster */}
-			<div className='rounded-2xl bg-[#191616]/85 border border-white/10 p-4 flex flex-col gap-3'>
+			<div className={`${WALLET_PANEL} p-4 sm:p-5 flex flex-col gap-3.5`}>
 				<div className='flex items-center justify-between gap-2'>
 					<div className='flex items-center gap-2'>
-						<FileSearch className='w-4 h-4 text-[#FF9F2D]' />
-						<h3 className='font-outfit text-[16px] font-[500] text-white'>PSBT &amp; Raw Tx Inspector</h3>
+						<FileSearch className='size-4 text-[#FF9F2D]' />
+						<h3 className='font-outfit text-[16px] font-[500] text-white'>PSBT &amp; Raw Tx</h3>
 					</div>
-					<div className='inline-flex rounded-lg bg-[#141111] border border-white/10 p-0.5 text-[11px]'>
+					<div className={WALLET_SEGMENT_WRAP}>
 						{(['psbt', 'rawtx'] as const).map((m) => (
 							<button
 								key={m}
@@ -178,8 +176,8 @@ export function WalletTools() {
 									setPsbtInfo(null)
 									setRawTxInfo(null)
 								}}
-								className={`px-2 py-0.5 rounded-md cursor-pointer ${
-									inspectorMode === m ? 'bg-[#F7931A]/20 text-[#FF9F2D]' : 'text-white/55 hover:text-white'
+								className={`px-2.5 py-0.5 rounded-lg text-[11px] font-[500] cursor-pointer transition-colors ${
+									inspectorMode === m ? WALLET_SEGMENT_ACTIVE : WALLET_SEGMENT_IDLE
 								}`}
 							>
 								{m === 'psbt' ? 'PSBT' : 'Raw Tx'}
@@ -188,31 +186,30 @@ export function WalletTools() {
 					</div>
 				</div>
 
-				<p className='text-[11px] text-white/50'>
+				<p className='text-[12px] text-white/50 leading-relaxed'>
 					{inspectorMode === 'psbt'
-						? 'Decode any PSBT v0/v2 locally with your node (no third-party explorer).'
+						? 'Decode any PSBT v0 or v2 locally on your node without touching third-party explorers.'
 						: 'Check a signed raw transaction against your Roots mempool policy before broadcasting.'}
 				</p>
 
 				<Textarea
 					value={inspectorInput}
 					onChange={(e) => setInspectorInput(e.target.value)}
-					rows={4}
+					rows={5}
 					placeholder={
 						inspectorMode === 'psbt'
 							? 'Paste Base64 PSBT (cHNidP...)'
 							: 'Paste signed raw transaction hex (02000000...)'
 					}
-					className='bg-[#141111] border-white/10 font-mono text-[11px] text-white placeholder:text-white/30'
+					className={`${WALLET_TEXTAREA} font-mono text-[11px] min-h-[126px]`}
 				/>
 
-				<div className='flex items-center gap-2'>
+				<div className='flex items-center gap-2 mt-auto'>
 					<Button
 						type='button'
-						variant='outline'
 						disabled={inspectPsbt.isPending || previewRawTx.isPending || !inspectorInput.trim()}
 						onClick={() => void handleInspect()}
-						className='flex-1 rounded-xl border-white/15 bg-white/5 hover:bg-white/10 text-white text-[12px]'
+						className={`${WALLET_BTN_SECONDARY} flex-1`}
 					>
 						{inspectorMode === 'psbt' ? 'Decode PSBT' : 'Test Mempool Policy'}
 					</Button>
@@ -221,34 +218,34 @@ export function WalletTools() {
 							type='button'
 							disabled={broadcastRawTx.isPending}
 							onClick={() => void handleBroadcastRaw()}
-							className='bg-[#F7931A] hover:bg-[#FF9F2D] text-[#171717] font-medium rounded-xl text-[12px]'
+							className={WALLET_BTN_PRIMARY}
 						>
-							<Send className='w-3.5 h-3.5 mr-1.5' />
+							<Send className='size-3.5' />
 							Broadcast
 						</Button>
 					)}
 				</div>
 
 				{psbtInfo && (
-					<div className='rounded-xl bg-[#141111] border border-white/8 p-3 text-[11px] flex flex-col gap-1.5'>
-						<div className='flex justify-between text-white/60'>
+					<div className={`${WALLET_INSET} p-3 text-[11px] flex flex-col gap-1.5`}>
+						<div className='flex justify-between text-white/55'>
 							<span>TxID (PSBT v{psbtInfo.psbtVersion})</span>
 							<span className='font-mono text-white'>{truncateMiddle(psbtInfo.txid, 8, 6)}</span>
 						</div>
-						<div className='flex justify-between text-white/60'>
+						<div className='flex justify-between text-white/55'>
 							<span>Inputs / Outputs</span>
 							<span className='font-mono text-white'>
 								{psbtInfo.inputs.length} in · {psbtInfo.outputs.length} out
 							</span>
 						</div>
-						<div className='flex justify-between text-white/60'>
+						<div className='flex justify-between text-white/55'>
 							<span>Fee / Rate</span>
 							<span className='font-mono text-white'>
 								{psbtInfo.feeSat !== null ? `${psbtInfo.feeSat.toLocaleString()} sats` : 'Unknown'}
 								{psbtInfo.feeRateSatVb !== null ? ` (${psbtInfo.feeRateSatVb} sat/vB)` : ''}
 							</span>
 						</div>
-						<div className='flex justify-between text-white/60'>
+						<div className='flex justify-between text-white/55'>
 							<span>Signatures</span>
 							<span className={psbtInfo.complete ? 'text-[#3DD68C]' : 'text-[#FF9F2D]'}>
 								{psbtInfo.complete
@@ -260,18 +257,18 @@ export function WalletTools() {
 				)}
 
 				{rawTxInfo && (
-					<div className='rounded-xl bg-[#141111] border border-white/8 p-3 text-[11px] flex flex-col gap-1.5'>
-						<div className='flex justify-between text-white/60'>
+					<div className={`${WALLET_INSET} p-3 text-[11px] flex flex-col gap-1.5`}>
+						<div className='flex justify-between text-white/55'>
 							<span>Policy Check</span>
-							<span className={rawTxInfo.allowed ? 'text-[#3DD68C] font-medium' : 'text-[#E15364] font-medium'}>
+							<span className={rawTxInfo.allowed ? 'text-[#3DD68C] font-[500]' : 'text-[#E15364] font-[500]'}>
 								{rawTxInfo.allowed ? 'Accepted by Roots mempool' : `Rejected: ${rawTxInfo.rejectReason ?? 'policy'}`}
 							</span>
 						</div>
-						<div className='flex justify-between text-white/60'>
+						<div className='flex justify-between text-white/55'>
 							<span>TxID</span>
 							<span className='font-mono text-white'>{truncateMiddle(rawTxInfo.txid, 8, 6)}</span>
 						</div>
-						<div className='flex justify-between text-white/60'>
+						<div className='flex justify-between text-white/55'>
 							<span>Size / Fee</span>
 							<span className='font-mono text-white'>
 								{rawTxInfo.vsize} vB · {rawTxInfo.feeSat !== null ? `${rawTxInfo.feeSat.toLocaleString()} sats` : 'N/A'}

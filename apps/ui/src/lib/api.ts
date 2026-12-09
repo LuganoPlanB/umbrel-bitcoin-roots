@@ -6,10 +6,11 @@ export async function api<T>(path: string, opts: ApiOpts = {}): Promise<T> {
 	const {method = 'GET', body} = opts
 
 	try {
+		const hasBody = body !== undefined
 		const response = await fetch(`${API_PREFIX}${path}`, {
 			method,
-			headers: {'Content-Type': 'application/json'},
-			body: body === undefined ? undefined : JSON.stringify(body),
+			headers: hasBody ? {'Content-Type': 'application/json'} : undefined,
+			body: hasBody ? JSON.stringify(body) : undefined,
 		})
 
 		// http-status errors

@@ -9,6 +9,7 @@ import {Input} from '@/components/ui/input'
 
 import {useGenerateNewReceiveAddress, useSetAddressLabel, useWalletAddresses, useWalletReceive} from '@/hooks/useWallet'
 import {formatDisplayAmount, truncateMiddle} from '@/lib/wallet-import'
+import {WALLET_BTN_PRIMARY, WALLET_BTN_SECONDARY, WALLET_INPUT, WALLET_PANEL} from './styles'
 
 export function WalletReceive({
 	walletName,
@@ -42,7 +43,7 @@ export function WalletReceive({
 	const handleCopy = (value: string) => {
 		copy(value)
 		setCopied(true)
-		toast.success('Receive address copied')
+		toast.success('Address copied')
 		setTimeout(() => setCopied(false), 1_500)
 	}
 
@@ -58,53 +59,67 @@ export function WalletReceive({
 	}
 
 	if (isLoading) {
-		return <div className='h-56 rounded-2xl bg-white/5 animate-pulse my-2' />
+		return <div className='h-56 rounded-2xl bg-white/[0.04] animate-pulse' />
 	}
 
 	return (
 		<div className='flex flex-col gap-5'>
-			<div className='grid grid-cols-1 md:grid-cols-[220px_1fr] gap-5 items-start'>
-				{/* Orange-on-dark QR card matching Connect -> Electrum aesthetic */}
-				<div className='rounded-2xl bg-[#191616] border border-white/10 p-4 flex flex-col items-center gap-3'>
+			<div className='grid grid-cols-1 md:grid-cols-[224px_1fr] gap-4 items-start'>
+				{/* Signature Bitcoin Roots QR Card (matches Connect -> Electrum QR) */}
+				<div className={`${WALLET_PANEL} p-4 flex flex-col items-center gap-3`}>
+					<span className='text-[11px] font-[500] text-white/50'>
+						{requestedAmount ? 'BIP21 Payment URI' : 'Receive Address QR'}
+					</span>
 					{qrValue ? (
-						<div className='p-2 rounded-xl bg-[#141111]'>
-							<QrSvg value={qrValue} width={176} height={176} level='M' bgColor='#141111' fgColor='#FF7E05' />
+						<div className='p-2 rounded-xl bg-[#161313]'>
+							<QrSvg
+								value={qrValue}
+								width={176}
+								height={176}
+								level='M'
+								fgColor='#9C4C00'
+								bgColor='transparent'
+								cellClassPrefix='walletQrPx'
+								style={{display: 'block', shapeRendering: 'crispEdges'}}
+							/>
+							<style>{`
+								.walletQrPx-filled {
+									stroke: #FF7E05 !important;
+									stroke-width: 0.5px !important;
+									stroke-linejoin: miter;
+									vector-effect: non-scaling-stroke;
+								}
+							`}</style>
 						</div>
 					) : (
-						<div className='h-[176px] w-[176px] rounded-xl bg-white/5' />
+						<div className='h-[176px] w-[176px] rounded-xl bg-white/[0.04]' />
 					)}
-					<span className='text-[11px] text-white/50 text-center'>
-						{requestedAmount ? 'BIP21 Payment URI' : 'On-Chain Receive Address'}
-					</span>
 				</div>
 
-				{/* Address details & BIP21 options */}
+				{/* Address & BIP21 Details */}
 				<div className='flex flex-col gap-3.5 min-w-0'>
-					<div className='rounded-2xl bg-[#191616] border border-white/10 p-3.5'>
-						<div className='flex items-center justify-between gap-2 mb-1.5'>
+					<div className={`${WALLET_PANEL} p-4 flex flex-col gap-3`}>
+						<div className='flex items-center justify-between gap-2'>
 							<span className='text-[11px] uppercase tracking-wider text-white/45'>Current Unused Address</span>
 							{receive?.derivationPath && (
 								<span className='font-mono text-[11px] text-[#FF9F2D]'>{receive.derivationPath}</span>
 							)}
 						</div>
-						<div className='font-mono text-[13px] text-white break-all leading-relaxed'>
+						<div className='rounded-xl bg-[#191616] border border-white/[0.06] px-3.5 py-2.5 font-mono text-[13px] text-white/95 break-all leading-relaxed'>
 							{receive?.address ?? 'No active receive descriptor'}
 						</div>
-						<div className='flex flex-wrap items-center gap-2 mt-3'>
+						<div className='flex flex-wrap items-center gap-2'>
 							<Button
 								type='button'
-								size='sm'
 								disabled={!receive?.address}
 								onClick={() => receive?.address && handleCopy(receive.address)}
-								className='bg-[#F7931A] hover:bg-[#FF9F2D] text-[#171717] font-medium rounded-xl h-8 px-3.5 text-[12px]'
+								className={`${WALLET_BTN_PRIMARY} h-8 px-3.5 text-[12px]`}
 							>
-								{copied ? <Check className='w-3.5 h-3.5 mr-1.5' /> : <Copy className='w-3.5 h-3.5 mr-1.5' />}
+								{copied ? <Check className='size-3.5' /> : <Copy className='size-3.5' />}
 								{copied ? 'Copied' : 'Copy Address'}
 							</Button>
 							<Button
 								type='button'
-								size='sm'
-								variant='outline'
 								disabled={generateNew.isPending}
 								onClick={() =>
 									generateNew.mutate(undefined, {
@@ -115,33 +130,31 @@ export function WalletReceive({
 										onError: (err) => toast.error(err instanceof Error ? err.message : 'Failed to derive address'),
 									})
 								}
-								className='rounded-xl h-8 border-white/15 bg-white/5 hover:bg-white/10 text-white text-[12px]'
+								className={`${WALLET_BTN_SECONDARY} h-8 px-3.5 text-[12px]`}
 							>
-								<RefreshCw className={`w-3.5 h-3.5 mr-1.5 ${generateNew.isPending ? 'animate-spin' : ''}`} />
+								<RefreshCw className={`size-3.5 ${generateNew.isPending ? 'animate-spin' : ''}`} />
 								Fresh Address
 							</Button>
 						</div>
 					</div>
 
-					{/* Label & optional BIP21 amount */}
+					{/* Label & Optional BIP21 Amount */}
 					<div className='grid grid-cols-1 sm:grid-cols-2 gap-2.5'>
-						<div className='flex items-center gap-1.5'>
+						<div className='flex items-center gap-2'>
 							<Input
 								value={labelDraft}
 								onChange={(e) => setLabelDraft(e.target.value)}
 								placeholder={receive?.label || 'Address label (e.g. Savings DCA)'}
-								className='bg-[#191616] border-white/10 text-[12px] text-white placeholder:text-white/35 h-9'
+								className={`${WALLET_INPUT} h-9 text-[12px]`}
 							/>
 							<Button
 								type='button'
-								size='sm'
-								variant='outline'
 								disabled={setAddressLabel.isPending || !receive?.address}
 								onClick={handleSaveLabel}
-								className='h-9 border-white/15 bg-white/5 hover:bg-white/10 text-white shrink-0'
+								className={`${WALLET_BTN_SECONDARY} h-9 w-9 p-0 shrink-0`}
 								title='Save label'
 							>
-								<Tag className='w-3.5 h-3.5' />
+								<Tag className='size-3.5' />
 							</Button>
 						</div>
 						<Input
@@ -151,33 +164,33 @@ export function WalletReceive({
 							value={requestedAmount}
 							onChange={(e) => setRequestedAmount(e.target.value)}
 							placeholder='Optional amount (BTC) for QR'
-							className='bg-[#191616] border-white/10 text-[12px] font-mono text-white placeholder:text-white/35 h-9'
+							className={`${WALLET_INPUT} h-9 font-mono text-[12px]`}
 						/>
 					</div>
 
-					<div className='rounded-xl bg-[#3DD68C]/8 border border-[#3DD68C]/20 px-3 py-2 text-[12px] text-white/70 flex items-center gap-2'>
-						<ShieldCheck className='w-4 h-4 text-[#3DD68C] shrink-0' />
-						<span>Verify this address on your hardware wallet screen before sending large amounts.</span>
+					<div className='rounded-xl bg-[#3DD68C]/[0.07] border border-[#3DD68C]/20 px-3.5 py-2.5 text-[12px] text-white/70 flex items-center gap-2'>
+						<ShieldCheck className='size-4 text-[#3DD68C] shrink-0' />
+						<span>Verify this address on your hardware wallet screen before receiving large deposits.</span>
 					</div>
 				</div>
 			</div>
 
-			{/* Derived Addresses Explorer */}
+			{/* Derived Addresses List */}
 			{addresses.length > 0 && (
-				<div className='rounded-2xl bg-[#191616]/75 border border-white/10 overflow-hidden'>
-					<div className='px-4 py-2.5 border-b border-white/8 flex items-center justify-between'>
-						<span className='text-[12px] font-medium text-white/75'>Derived Addresses ({addresses.length})</span>
-						<span className='text-[11px] text-white/45'>Click to copy</span>
+				<div className={`${WALLET_PANEL} overflow-hidden`}>
+					<div className='px-4 py-2.5 border-b border-white/[0.06] flex items-center justify-between'>
+						<span className='text-[12px] font-[500] text-white/75'>Derived Addresses ({addresses.length})</span>
+						<span className='text-[11px] text-white/40'>Click any row to copy</span>
 					</div>
-					<div className='max-h-52 overflow-y-auto divide-y divide-white/6'>
+					<div className='max-h-52 overflow-y-auto divide-y divide-white/[0.06]'>
 						{addresses.map((entry) => (
 							<button
 								key={entry.address}
 								type='button'
 								onClick={() => handleCopy(entry.address)}
-								className='w-full px-4 py-2.5 hover:bg-white/[0.03] flex items-center justify-between gap-3 text-left cursor-pointer'
+								className='w-full px-4 py-2.5 hover:bg-white/[0.03] transition-colors flex items-center justify-between gap-3 text-left cursor-pointer'
 							>
-								<div className='min-w-0 flex items-center gap-2'>
+								<div className='min-w-0 flex items-center gap-2.5'>
 									<span
 										className={`w-1.5 h-1.5 rounded-full shrink-0 ${entry.used ? 'bg-[#F7931A]' : 'bg-[#3DD68C]'}`}
 									/>
@@ -185,16 +198,18 @@ export function WalletReceive({
 										{truncateMiddle(entry.address, 12, 8)}
 									</span>
 									{entry.label && (
-										<span className='rounded-md bg-white/5 px-1.5 py-0.5 text-[11px] text-white/60 truncate max-w-[140px]'>
+										<span className='rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[11px] text-white/65 truncate max-w-[140px]'>
 											{entry.label}
 										</span>
 									)}
 								</div>
-								<div className='text-right shrink-0 flex items-center gap-2'>
-									<span className='font-mono text-[12px] text-white/70'>
+								<div className='text-right shrink-0 flex items-center gap-2.5'>
+									<span className='font-mono text-[12px] text-white/75'>
 										{formatDisplayAmount(entry.totalReceivedBtc, unit, {hide: privacyBlur})}
 									</span>
-									<span className='text-[11px] text-white/40'>{entry.used ? `${entry.txCount} tx` : 'Unused'}</span>
+									<span className='text-[11px] text-white/40 w-12 text-right'>
+										{entry.used ? `${entry.txCount} tx` : 'Unused'}
+									</span>
 								</div>
 							</button>
 						))}
