@@ -1,16 +1,16 @@
 import {useState} from 'react'
 import copy from 'copy-to-clipboard'
-import {ArrowDownLeft, ArrowUpRight, Check, Clock, Copy} from 'lucide-react'
+import {ArrowDownLeft, ArrowUpRight, Check, Clock, Copy, X as XIcon} from 'lucide-react'
 import {toast} from 'sonner'
 
-import {Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle} from '@/components/ui/dialog'
+import {Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle} from '@/components/ui/dialog'
 import {Button} from '@/components/ui/button'
 import {GradientBorderFromTop} from '@/components/shared/GradientBorders'
 
 import {useWalletTransactions} from '@/hooks/useWallet'
 import {formatDisplayAmount, truncateMiddle} from '@/lib/wallet-import'
 import {timeAgoShort} from '@/lib/time-ago-short'
-import {WALLET_DIALOG, WALLET_PANEL} from './styles'
+import {WALLET_DIALOG, WALLET_INSET, WALLET_PANEL} from './styles'
 
 import type {WalletTransaction} from '#types'
 
@@ -68,26 +68,26 @@ export function WalletActivity({
 							key={rowKey}
 							type='button'
 							onClick={() => setSelectedTx(tx)}
-							className='w-full px-4 py-3.5 hover:bg-white/[0.03] transition-colors flex items-center justify-between gap-3 text-left cursor-pointer'
+							className='w-full px-4 py-3 hover:bg-white/[0.03] transition-colors flex items-center justify-between gap-3 text-left cursor-pointer'
 						>
 							<div className='flex items-center gap-3 min-w-0'>
 								<div
-									className={`w-9 h-9 rounded-full shrink-0 flex items-center justify-center ${
+									className={`w-8 h-8 rounded-full shrink-0 flex items-center justify-center ${
 										isReceive
 											? 'bg-[#3DD68C]/10 text-[#3DD68C] border border-[#3DD68C]/25'
 											: 'bg-[#E15364]/10 text-[#E15364] border border-[#E15364]/25'
 									}`}
 								>
-									{isReceive ? <ArrowDownLeft className='size-4' /> : <ArrowUpRight className='size-4' />}
+									{isReceive ? <ArrowDownLeft className='size-3.5' /> : <ArrowUpRight className='size-3.5' />}
 								</div>
 								<div className='min-w-0'>
 									<div className='flex items-center gap-2 flex-wrap'>
-										<span className='text-[14px] font-[500] text-white'>
+										<span className='text-[13px] font-[400] text-white'>
 											{isReceive ? 'Received' : 'Sent'}
 											{tx.label ? ` · ${tx.label}` : ''}
 										</span>
 										{tx.address && (
-											<span className='rounded-md bg-white/[0.06] px-1.5 py-0.5 font-mono text-[11px] text-white/55'>
+											<span className='rounded-sm bg-[#2C2C2C] px-1.5 py-0.5 font-mono text-[11px] text-white/55'>
 												{truncateMiddle(tx.address, 6, 4)}
 											</span>
 										)}
@@ -98,7 +98,7 @@ export function WalletActivity({
 											</span>
 										)}
 									</div>
-									<div className='text-[12px] text-white/45 mt-0.5'>
+									<div className='text-[11px] text-white/45 mt-0.5'>
 										{isPending
 											? 'Unconfirmed'
 											: `${tx.confirmations.toLocaleString()} confs${tx.blockHeight ? ` · Block ${tx.blockHeight.toLocaleString()}` : ''}`}
@@ -107,11 +107,11 @@ export function WalletActivity({
 							</div>
 
 							<div className='text-right shrink-0'>
-								<div className={`font-mono text-[14px] font-[500] ${isReceive ? 'text-[#3DD68C]' : 'text-white/90'}`}>
+								<div className={`font-mono text-[13px] font-[500] ${isReceive ? 'text-[#3DD68C]' : 'text-white/90'}`}>
 									{formatDisplayAmount(tx.amountBtc, unit, {signed: true, hide: privacyBlur})}
 								</div>
 								<div className='text-[11px] text-white/45 mt-0.5'>
-									{tx.time > 0 ? timeAgoShort(tx.time * 1000) : 'Pending'}
+									{tx.time > 0 ? timeAgoShort(tx.time) : 'Pending'}
 								</div>
 							</div>
 						</button>
@@ -121,10 +121,19 @@ export function WalletActivity({
 
 			{/* Transaction Detail Dialog — exact Connect modal style */}
 			<Dialog open={Boolean(selectedTx)} onOpenChange={(open) => !open && setSelectedTx(null)}>
-				<DialogContent className={`${WALLET_DIALOG} sm:max-w-lg p-6`}>
+				<DialogContent showCloseButton={false} className={`${WALLET_DIALOG} sm:max-w-[540px] max-h-[90vh] p-6 gap-5`}>
 					<GradientBorderFromTop />
-					<DialogHeader>
-						<DialogTitle className='font-outfit text-[20px] font-[500] text-white'>
+					<DialogClose asChild>
+						<button
+							type='button'
+							aria-label='Close'
+							className='absolute top-4 right-4 w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors cursor-pointer z-10'
+						>
+							<XIcon className='w-3.5 h-3.5 text-white/75' />
+						</button>
+					</DialogClose>
+					<DialogHeader className='pr-8 text-left'>
+						<DialogTitle className='font-outfit text-[20px] font-[400] text-white'>
 							{selectedTx?.category === 'receive' ? 'Received Transaction' : 'Sent Transaction'}
 						</DialogTitle>
 						<DialogDescription className='text-white/55 text-[13px]'>
@@ -133,8 +142,8 @@ export function WalletActivity({
 					</DialogHeader>
 
 					{selectedTx && (
-						<div className='flex flex-col gap-3 text-[13px]'>
-							<div className={`${WALLET_PANEL} px-4 py-3.5 flex items-center justify-between`}>
+						<div className='flex flex-col gap-3.5 text-[13px] min-w-0 overflow-y-auto'>
+							<div className={`${WALLET_INSET} px-4 py-3.5 flex items-center justify-between gap-3`}>
 								<span className='text-white/55'>Amount</span>
 								<span
 									className={`font-mono text-[16px] font-[500] ${
@@ -145,42 +154,58 @@ export function WalletActivity({
 								</span>
 							</div>
 
-							<div className={`${WALLET_PANEL} divide-y divide-white/[0.06] overflow-hidden`}>
-								<div className='px-4 h-[42px] flex items-center justify-between gap-3'>
-									<span className='text-white/55'>Status</span>
-									<span className={selectedTx.confirmations > 0 ? 'text-[#3DD68C]' : 'text-[#FF9F2D]'}>
+							<div className={`${WALLET_PANEL} divide-y divide-white/[0.06] overflow-hidden min-w-0`}>
+								<div className='px-4 h-[42px] grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4'>
+									<span className='text-white/55 shrink-0'>Status</span>
+									<span
+										className={`text-right truncate ${selectedTx.confirmations > 0 ? 'text-[#3DD68C]' : 'text-[#FF9F2D]'}`}
+									>
 										{selectedTx.confirmations > 0
 											? `${selectedTx.confirmations.toLocaleString()} confirmations`
 											: 'Unconfirmed in mempool'}
 									</span>
 								</div>
 								{selectedTx.blockHeight && (
-									<div className='px-4 h-[42px] flex items-center justify-between gap-3'>
-										<span className='text-white/55'>Block Height</span>
-										<span className='font-mono text-white/90'>{selectedTx.blockHeight.toLocaleString()}</span>
+									<div className='px-4 h-[42px] grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4'>
+										<span className='text-white/55 shrink-0'>Block Height</span>
+										<span className='font-mono text-white/90 text-right truncate'>
+											{selectedTx.blockHeight.toLocaleString()}
+										</span>
+									</div>
+								)}
+								{selectedTx.time > 0 && (
+									<div className='px-4 h-[42px] grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4'>
+										<span className='text-white/55 shrink-0'>Time</span>
+										<span className='text-white/85 text-right truncate'>
+											{new Date(selectedTx.time * 1000).toLocaleString()}
+										</span>
 									</div>
 								)}
 								{selectedTx.feeBtc !== null && (
-									<div className='px-4 h-[42px] flex items-center justify-between gap-3'>
-										<span className='text-white/55'>Network Fee</span>
-										<span className='font-mono text-white/90'>
+									<div className='px-4 h-[42px] grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4'>
+										<span className='text-white/55 shrink-0'>Network Fee</span>
+										<span className='font-mono text-white/90 text-right truncate'>
 											{formatDisplayAmount(selectedTx.feeBtc, 'sats', {hide: privacyBlur})}
 										</span>
 									</div>
 								)}
-								<div className='px-4 h-[42px] flex items-center justify-between gap-3'>
-									<span className='text-white/55'>RBF Signaling</span>
-									<span className='text-white/85'>{selectedTx.replaceable ? 'Enabled (BIP125)' : 'Disabled'}</span>
+								<div className='px-4 h-[42px] grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4'>
+									<span className='text-white/55 shrink-0'>RBF Signaling</span>
+									<span className='text-white/85 text-right truncate'>
+										{selectedTx.replaceable ? 'Enabled (BIP125)' : 'Disabled'}
+									</span>
 								</div>
 								{selectedTx.address && (
-									<div className='px-4 h-[42px] flex items-center justify-between gap-3'>
+									<div className='px-4 h-[42px] grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4'>
 										<span className='text-white/55 shrink-0'>Address</span>
-										<div className='flex items-center gap-1.5 min-w-0'>
-											<span className='font-mono text-[12px] text-white/85 truncate'>{selectedTx.address}</span>
+										<div className='flex items-center justify-end gap-1.5 min-w-0'>
+											<span className='font-mono text-[12px] text-white/85 truncate' title={selectedTx.address}>
+												{truncateMiddle(selectedTx.address, 14, 10)}
+											</span>
 											<Button
 												type='button'
 												variant='ghost'
-												className='h-6 w-6 p-0 text-white/60 hover:text-white hover:bg-transparent cursor-pointer'
+												className='h-6 w-6 p-0 shrink-0 text-white/60 hover:text-white hover:bg-transparent cursor-pointer'
 												onClick={() => handleCopy(selectedTx.address, 'Address')}
 											>
 												{copiedId === selectedTx.address ? (
@@ -192,14 +217,16 @@ export function WalletActivity({
 										</div>
 									</div>
 								)}
-								<div className='px-4 h-[42px] flex items-center justify-between gap-3'>
+								<div className='px-4 h-[42px] grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4'>
 									<span className='text-white/55 shrink-0'>TxID</span>
-									<div className='flex items-center gap-1.5 min-w-0'>
-										<span className='font-mono text-[12px] text-white/85 truncate'>{selectedTx.txid}</span>
+									<div className='flex items-center justify-end gap-1.5 min-w-0'>
+										<span className='font-mono text-[12px] text-white/85 truncate' title={selectedTx.txid}>
+											{truncateMiddle(selectedTx.txid, 14, 14)}
+										</span>
 										<Button
 											type='button'
 											variant='ghost'
-											className='h-6 w-6 p-0 text-white/60 hover:text-white hover:bg-transparent cursor-pointer'
+											className='h-6 w-6 p-0 shrink-0 text-white/60 hover:text-white hover:bg-transparent cursor-pointer'
 											onClick={() => handleCopy(selectedTx.txid, 'TxID')}
 										>
 											{copiedId === selectedTx.txid ? (

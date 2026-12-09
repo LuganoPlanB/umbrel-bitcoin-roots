@@ -789,7 +789,7 @@ export function WalletPsbtBuilder({
 									<AlertDialogContent className={WALLET_DIALOG}>
 										<GradientBorderFromTop />
 										<AlertDialogHeader>
-											<AlertDialogTitle className='font-outfit text-[20px] font-[500] text-white'>
+											<AlertDialogTitle className='font-outfit text-[20px] font-[400] text-white'>
 												Broadcast this transaction?
 											</AlertDialogTitle>
 											<AlertDialogDescription className='text-white/60 text-[13px] leading-relaxed'>

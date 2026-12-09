@@ -1,12 +1,12 @@
 import {useEffect, useMemo, useState} from 'react'
-import {Eye, EyeOff, Layers, LogOut, Plus, QrCode, RefreshCw} from 'lucide-react'
+import {Eye, EyeOff, Layers, LogOut, Plus, QrCode, RefreshCw, X as XIcon} from 'lucide-react'
 import {toast} from 'sonner'
 
 import {Card, CardContent} from '@/components/ui/card'
 import {Tabs, TabsContent, TabsList, TabsTrigger} from '@/components/ui/tabs'
 import {Button} from '@/components/ui/button'
 import {Select, SelectContent, SelectItem, SelectTrigger, SelectValue} from '@/components/ui/select'
-import {Dialog, DialogContent, DialogHeader, DialogTitle} from '@/components/ui/dialog'
+import {Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle} from '@/components/ui/dialog'
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -126,7 +126,7 @@ export default function WalletPage() {
 						<CardContent className='p-5 sm:p-6 flex flex-col gap-5'>
 							<div className='flex flex-wrap items-center justify-between gap-3'>
 								<div>
-									<h2 className='font-outfit text-[20px] font-[500] text-white'>Bitcoin Roots Tools</h2>
+									<h2 className='font-outfit text-[20px] font-[400] text-white'>Bitcoin Roots Tools</h2>
 									<p className='text-[13px] text-white/55 mt-0.5'>
 										Verify BIP322 signatures and inspect or broadcast transactions without loading a wallet.
 									</p>
@@ -190,7 +190,7 @@ export default function WalletPage() {
 									</SelectContent>
 								</Select>
 							) : (
-								<span className='font-outfit text-[18px] font-[500] text-white tracking-tight'>
+								<span className='font-outfit text-[18px] font-[400] text-white tracking-tight'>
 									{currentWallet.name}
 								</span>
 							)}
@@ -253,7 +253,7 @@ export default function WalletPage() {
 								<AlertDialogContent className={WALLET_DIALOG}>
 									<GradientBorderFromTop />
 									<AlertDialogHeader>
-										<AlertDialogTitle className='font-outfit text-[20px] font-[500] text-white'>
+										<AlertDialogTitle className='font-outfit text-[20px] font-[400] text-white'>
 											Unload &quot;{currentWallet.name}&quot;?
 										</AlertDialogTitle>
 										<AlertDialogDescription className='text-white/60 text-[13px] leading-relaxed'>
@@ -288,12 +288,12 @@ export default function WalletPage() {
 							title='Click to switch between BTC and sats'
 							className='text-left cursor-pointer group'
 						>
-							<div className='text-[12px] text-white/45 mb-1.5'>Confirmed Balance</div>
-							<div className='font-outfit text-[32px] sm:text-[38px] font-[500] leading-none tracking-tight flex items-baseline gap-2'>
+							<div className='text-[12px] text-white/45 mb-1'>Confirmed Balance</div>
+							<div className='font-outfit text-[26px] sm:text-[30px] font-[500] leading-none tracking-tight flex items-baseline gap-2'>
 								<span className='bg-text-gradient bg-clip-text text-transparent'>{balanceNum}</span>
-								<span className='text-[16px] sm:text-[18px] font-[300] text-white/45'>{balanceSuffix}</span>
+								<span className='text-[14px] sm:text-[15px] font-[400] text-white/45'>{balanceSuffix}</span>
 							</div>
-							<div className='text-[12px] text-white/50 mt-2.5 flex flex-wrap items-center gap-2'>
+							<div className='text-[12px] text-white/50 mt-2 flex flex-wrap items-center gap-2'>
 								<span className='font-mono'>{secondaryBalance}</span>
 								<span className='text-white/25'>·</span>
 								<span>{currentWallet.utxoCount} UTXOs</span>
@@ -344,10 +344,10 @@ export default function WalletPage() {
 			<Card className={WALLET_CARD}>
 				<GradientBorderTopBottom depth='7%' />
 				<CardContent className='p-5 sm:p-6'>
-					<Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as WalletTab)} className='gap-5'>
-						<div className='relative w-full after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[1.5px] after:bg-white/15'>
+					<Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as WalletTab)} className='gap-4'>
+						<div className='relative w-full after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[1.5px] after:bg-white/20'>
 							<HorizontalFadeScroll>
-								<TabsList className='relative flex bg-transparent rounded-none h-auto p-0 gap-5 z-10 w-max'>
+								<TabsList className='relative flex bg-transparent rounded-none h-auto p-0 gap-1 z-10 w-max'>
 									<TabsTrigger value='activity' className={WALLET_TAB_TRIGGER}>
 										Activity
 									</TabsTrigger>
@@ -406,19 +406,30 @@ export default function WalletPage() {
 
 			{/* Import Additional Watch-Only Wallet Dialog */}
 			<Dialog open={importModalOpen} onOpenChange={setImportModalOpen}>
-				<DialogContent className={`${WALLET_DIALOG} sm:max-w-2xl max-h-[88vh] overflow-y-auto p-6`}>
+				<DialogContent showCloseButton={false} className={`${WALLET_DIALOG} sm:max-w-2xl max-h-[88vh] p-6`}>
 					<GradientBorderFromTop />
+					<DialogClose asChild>
+						<button
+							type='button'
+							aria-label='Close'
+							className='absolute top-4 right-4 w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors cursor-pointer z-10'
+						>
+							<XIcon className='w-3.5 h-3.5 text-white/75' />
+						</button>
+					</DialogClose>
 					<DialogHeader className='sr-only'>
 						<DialogTitle>Import Watch-Only Wallet</DialogTitle>
 					</DialogHeader>
-					<WalletOnboarding
-						isModal
-						pruned={data?.pruned ?? false}
-						pruneHeight={data?.pruneHeight ?? 0}
-						tipHeight={data?.tipHeight ?? 0}
-						unloadedWallets={data?.unloadedWallets ?? []}
-						onCancel={() => setImportModalOpen(false)}
-					/>
+					<div className='overflow-y-auto min-w-0 pr-0.5'>
+						<WalletOnboarding
+							isModal
+							pruned={data?.pruned ?? false}
+							pruneHeight={data?.pruneHeight ?? 0}
+							tipHeight={data?.tipHeight ?? 0}
+							unloadedWallets={data?.unloadedWallets ?? []}
+							onCancel={() => setImportModalOpen(false)}
+						/>
+					</div>
 				</DialogContent>
 			</Dialog>
 		</div>

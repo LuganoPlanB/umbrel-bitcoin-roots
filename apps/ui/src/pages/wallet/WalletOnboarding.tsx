@@ -140,9 +140,7 @@ export function WalletOnboarding({
 					<ShieldCheck className='size-4' />
 					<span>100% Watch-Only · Private Keys Never Touch Your Umbrel</span>
 				</div>
-				<h2 className='font-outfit text-[24px] sm:text-[26px] font-[500] bg-text-gradient bg-clip-text text-transparent leading-tight'>
-					Add a Watch-Only Wallet
-				</h2>
+				<h2 className='font-outfit text-[20px] font-[400] text-white leading-tight'>Add a Watch-Only Wallet</h2>
 				<p className='text-[13px] text-white/55 max-w-md leading-relaxed'>
 					Monitor balances, control UTXOs, build offline PSBTs for your hardware signer, and get live transaction alerts
 					directly from your node.
