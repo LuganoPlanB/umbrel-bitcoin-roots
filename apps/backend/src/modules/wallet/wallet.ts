@@ -349,29 +349,24 @@ export async function getWalletUtxos(rawName: string): Promise<WalletUtxo[]> {
 		rpcClient.walletCommand<RawLockedOutpoint[]>(name, 'listlockunspent'),
 	])
 
-	const lockedEntries: WalletUtxo[] = []
-	for (const outpoint of lockedOutpoints) {
-		try {
-			const tx = await rpcClient.walletCommand<RawGetTransaction>(name, 'gettransaction', outpoint.txid, true, true)
-			const voutObj = tx.decoded?.vout?.find((v) => v.n === outpoint.vout)
-			const detail = tx.details?.find((d) => d.vout === outpoint.vout)
-			const amountBtc = voutObj?.value ?? Math.abs(detail?.amount ?? 0)
-			const address = voutObj?.scriptPubKey?.address ?? detail?.address ?? ''
-			lockedEntries.push({
-				txid: outpoint.txid,
-				vout: outpoint.vout,
-				address,
-				label: detail?.label ?? '',
-				amountBtc,
-				amountSat: btcToSat(amountBtc),
-				confirmations: tx.confirmations ?? 0,
-				safe: true,
-				locked: true,
-				reused: false,
-				desc: '',
-			})
-		} catch {
-			lockedEntries.push({
+	// Deduplicate locked txids and fetch metadata concurrently instead of N sequential RPCs
+	const uniqueLockedTxids = [...new Set(lockedOutpoints.map((o) => o.txid))]
+	const lockedTxMap = new Map<string, RawGetTransaction | null>()
+	await Promise.all(
+		uniqueLockedTxids.map(async (txid) => {
+			try {
+				const tx = await rpcClient.walletCommand<RawGetTransaction>(name, 'gettransaction', txid, true, true)
+				lockedTxMap.set(txid, tx)
+			} catch {
+				lockedTxMap.set(txid, null)
+			}
+		}),
+	)
+
+	const lockedEntries: WalletUtxo[] = lockedOutpoints.map((outpoint) => {
+		const tx = lockedTxMap.get(outpoint.txid)
+		if (!tx) {
+			return {
 				txid: outpoint.txid,
 				vout: outpoint.vout,
 				address: '',
@@ -383,9 +378,26 @@ export async function getWalletUtxos(rawName: string): Promise<WalletUtxo[]> {
 				locked: true,
 				reused: false,
 				desc: '',
-			})
+			}
 		}
-	}
+		const voutObj = tx.decoded?.vout?.find((v) => v.n === outpoint.vout)
+		const detail = tx.details?.find((d) => d.vout === outpoint.vout)
+		const amountBtc = voutObj?.value ?? Math.abs(detail?.amount ?? 0)
+		const address = voutObj?.scriptPubKey?.address ?? detail?.address ?? ''
+		return {
+			txid: outpoint.txid,
+			vout: outpoint.vout,
+			address,
+			label: detail?.label ?? '',
+			amountBtc,
+			amountSat: btcToSat(amountBtc),
+			confirmations: tx.confirmations ?? 0,
+			safe: true,
+			locked: true,
+			reused: false,
+			desc: '',
+		}
+	})
 
 	const combined: WalletUtxo[] = [
 		...unspent.map((u) => ({
