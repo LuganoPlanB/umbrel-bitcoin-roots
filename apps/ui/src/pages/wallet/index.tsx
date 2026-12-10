@@ -281,7 +281,13 @@ export default function WalletPage() {
 					</div>
 
 					{/* Recessed Balance Stage (matches Home Globe inner rounded-2xl container) */}
-					<div className='rounded-2xl bg-[#191616] border border-white/[0.08] p-5 flex flex-col sm:flex-row sm:items-end justify-between gap-4'>
+					<div
+						className='relative overflow-hidden rounded-2xl bg-[#191616] border border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] p-5 flex flex-col sm:flex-row sm:items-end justify-between gap-4'
+						style={{
+							backgroundImage:
+								'radial-gradient(ellipse at 12% 100%, rgba(247, 147, 26, 0.07) 0%, rgba(247, 147, 26, 0) 58%)',
+						}}
+					>
 						<button
 							type='button'
 							onClick={toggleUnit}
@@ -289,11 +295,11 @@ export default function WalletPage() {
 							className='text-left cursor-pointer group'
 						>
 							<div className='text-[12px] text-white/45 mb-1'>Confirmed Balance</div>
-							<div className='font-outfit text-[26px] sm:text-[30px] font-[500] leading-none tracking-tight flex items-baseline gap-2'>
+							<div className='font-outfit text-[26px] sm:text-[30px] font-[500] leading-none tracking-tight tabular-nums flex items-baseline gap-2'>
 								<span className='bg-text-gradient bg-clip-text text-transparent'>{balanceNum}</span>
 								<span className='text-[14px] sm:text-[15px] font-[400] text-white/45'>{balanceSuffix}</span>
 							</div>
-							<div className='text-[12px] text-white/50 mt-2 flex flex-wrap items-center gap-2'>
+							<div className='text-[12px] text-white/50 mt-2 tabular-nums flex flex-wrap items-center gap-2'>
 								<span className='font-mono'>{secondaryBalance}</span>
 								<span className='text-white/25'>·</span>
 								<span>{currentWallet.utxoCount} UTXOs</span>

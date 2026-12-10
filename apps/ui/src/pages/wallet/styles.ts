@@ -21,7 +21,7 @@ export const WALLET_SELECT_CONTENT =
 	'rounded-2xl border border-white/10 bg-[#241F1F] text-white shadow-2xl backdrop-blur-2xl'
 
 export const WALLET_BTN_PRIMARY =
-	'cursor-pointer rounded-full h-9 px-4 bg-[#F7931A] hover:bg-[#FF9F2D] text-[#171717] font-[600] text-[13px] shadow-none border-none transition-colors'
+	'cursor-pointer rounded-full h-9 px-4 bg-[#F7931A] hover:bg-[#FF9F2D] text-[#171717] font-[600] text-[13px] shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_4px_14px_rgba(247,147,26,0.22)] border border-[#FF9F2D]/40 transition-all duration-150'
 
 export const WALLET_BTN_SECONDARY =
 	'cursor-pointer rounded-full h-9 px-4 bg-button-gradient dark:bg-button-gradient border border-white/10 dark:border-white/10 hover:border-white/20 hover:bg-[#332C2C] dark:hover:bg-[#332C2C] text-white/90 hover:text-white font-[500] text-[13px] shadow-none transition-colors'

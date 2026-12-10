@@ -114,7 +114,7 @@ export function WalletUtxos({
 								/>
 								<div className='min-w-0'>
 									<div className='flex items-center gap-2 flex-wrap'>
-										<span className='font-mono text-[13px] font-[500] text-white'>
+										<span className='font-mono tabular-nums text-[13px] font-[500] text-white'>
 											{formatDisplayAmount(utxo.amountBtc, unit, {hide: privacyBlur})}
 										</span>
 										{utxo.label && (

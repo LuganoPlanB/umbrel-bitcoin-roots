@@ -1,6 +1,6 @@
 import {useState} from 'react'
 import copy from 'copy-to-clipboard'
-import {ArrowDownLeft, ArrowUpRight, Check, Clock, Copy, X as XIcon} from 'lucide-react'
+import {ArrowDownLeft, ArrowUpRight, Check, ChevronRight, Clock, Copy, X as XIcon} from 'lucide-react'
 import {toast} from 'sonner'
 
 import {Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle} from '@/components/ui/dialog'
@@ -68,7 +68,7 @@ export function WalletActivity({
 							key={rowKey}
 							type='button'
 							onClick={() => setSelectedTx(tx)}
-							className='w-full px-4 py-3 hover:bg-white/[0.03] transition-colors flex items-center justify-between gap-3 text-left cursor-pointer'
+							className='group w-full px-4 py-3 hover:bg-white/[0.035] transition-colors flex items-center justify-between gap-3 text-left cursor-pointer'
 						>
 							<div className='flex items-center gap-3 min-w-0'>
 								<div
@@ -106,13 +106,18 @@ export function WalletActivity({
 								</div>
 							</div>
 
-							<div className='text-right shrink-0'>
-								<div className={`font-mono text-[13px] font-[500] ${isReceive ? 'text-[#3DD68C]' : 'text-white/90'}`}>
-									{formatDisplayAmount(tx.amountBtc, unit, {signed: true, hide: privacyBlur})}
+							<div className='flex items-center gap-2.5 shrink-0'>
+								<div className='text-right'>
+									<div
+										className={`font-mono tabular-nums text-[13px] font-[500] ${isReceive ? 'text-[#3DD68C]' : 'text-white/90'}`}
+									>
+										{formatDisplayAmount(tx.amountBtc, unit, {signed: true, hide: privacyBlur})}
+									</div>
+									<div className='text-[11px] text-white/45 tabular-nums mt-0.5'>
+										{tx.time > 0 ? timeAgoShort(tx.time) : 'Pending'}
+									</div>
 								</div>
-								<div className='text-[11px] text-white/45 mt-0.5'>
-									{tx.time > 0 ? timeAgoShort(tx.time) : 'Pending'}
-								</div>
+								<ChevronRight className='size-3.5 text-white/25 group-hover:text-white/60 group-hover:translate-x-0.5 transition-all' />
 							</div>
 						</button>
 					)
