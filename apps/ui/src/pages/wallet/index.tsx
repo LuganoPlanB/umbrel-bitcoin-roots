@@ -29,7 +29,7 @@ import {
 	WALLET_BTN_SECONDARY,
 	WALLET_CARD,
 	WALLET_DIALOG,
-	WALLET_INSET,
+	WALLET_DIALOG_CLOSE,
 	WALLET_SELECT_CONTENT,
 	WALLET_SELECT_TRIGGER,
 	WALLET_TAB_TRIGGER,
@@ -97,7 +97,7 @@ export default function WalletPage() {
 	if (isLoading) {
 		return (
 			<div className='flex flex-col gap-5 pb-24'>
-				<div className='h-44 rounded-3xl bg-[#241F1F]/80 animate-pulse' />
+				<div className='h-40 rounded-3xl bg-[#241F1F]/80 animate-pulse' />
 				<div className='h-72 rounded-3xl bg-[#241F1F]/80 animate-pulse' />
 			</div>
 		)
@@ -124,7 +124,7 @@ export default function WalletPage() {
 					<Card className={WALLET_CARD}>
 						<GradientBorderTopBottom depth='7%' />
 						<CardContent className='p-5 sm:p-6 flex flex-col gap-5'>
-							<div className='flex flex-wrap items-center justify-between gap-3'>
+							<div className='flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/[0.06]'>
 								<div>
 									<h2 className='font-outfit text-[20px] font-[400] text-white'>Bitcoin Roots Tools</h2>
 									<p className='text-[13px] text-white/55 mt-0.5'>
@@ -165,16 +165,18 @@ export default function WalletPage() {
 
 	return (
 		<div className='flex flex-col gap-5 pb-24'>
-			{/* Hero Watch-Only Balance Card — mirrors Home card visual calm & hierarchy */}
+			{/* Hero Watch-Only Balance Card — calm hairline hierarchy matching Settings & Home */}
 			<Card className={WALLET_CARD}>
 				<GradientBorderTopBottom depth='7%' />
-				<CardContent className='p-5 sm:p-6 flex flex-col gap-5'>
-					{/* Top row: Wallet switcher + subtle watch-only status dot + clean icon toolbar */}
-					<div className='flex flex-wrap items-center justify-between gap-3'>
-						<div className='flex flex-wrap items-center gap-3'>
+				<CardContent className='p-5 sm:p-6 flex flex-col gap-4'>
+					{/* Top row: Wallet switcher + watch-only status + clean icon toolbar */}
+					<div className='flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/[0.06]'>
+						<div className='flex flex-wrap items-center gap-3 min-w-0'>
 							{wallets.length > 1 ? (
 								<Select value={currentWallet.name} onValueChange={setSelectedWallet}>
-									<SelectTrigger className={`${WALLET_SELECT_TRIGGER} min-w-[160px] px-3.5 text-[13px] font-[500]`}>
+									<SelectTrigger
+										className={`${WALLET_SELECT_TRIGGER} h-8 data-[size=default]:h-8 rounded-full min-w-[152px] px-3.5 text-[13px] font-[500]`}
+									>
 										<SelectValue />
 									</SelectTrigger>
 									<SelectContent className={WALLET_SELECT_CONTENT}>
@@ -182,7 +184,7 @@ export default function WalletPage() {
 											<SelectItem
 												key={w.name}
 												value={w.name}
-												className='rounded-xl focus:bg-white/8 focus:text-white cursor-pointer'
+												className='rounded-lg focus:bg-white/8 focus:text-white cursor-pointer'
 											>
 												{w.name}
 											</SelectItem>
@@ -190,15 +192,15 @@ export default function WalletPage() {
 									</SelectContent>
 								</Select>
 							) : (
-								<span className='font-outfit text-[18px] font-[400] text-white tracking-tight'>
+								<h1 className='font-outfit text-[20px] font-[400] text-white tracking-tight truncate'>
 									{currentWallet.name}
-								</span>
+								</h1>
 							)}
 
 							<div className='inline-flex items-center gap-1.5 text-[12px] text-white/55'>
-								<span className='w-2 h-2 rounded-full bg-[#3DD68C] shadow-[0_0_8px_rgba(61,214,140,0.65)]' />
+								<span className='w-1.5 h-1.5 rounded-full bg-[#3DD68C]' />
 								<span className='text-[#3DD68C] font-[500]'>Watch-only</span>
-								<span className='text-white/30'>·</span>
+								<span className='text-white/25'>·</span>
 								<span>{SCRIPT_LABELS[currentWallet.scriptType] ?? 'Descriptor'}</span>
 							</div>
 						</div>
@@ -216,6 +218,7 @@ export default function WalletPage() {
 							<Button
 								type='button'
 								onClick={togglePrivacy}
+								aria-label={privacyBlur ? 'Show balances' : 'Hide balances'}
 								title={privacyBlur ? 'Show balances' : 'Hide balances (Privacy mode)'}
 								className={WALLET_BTN_ICON}
 							>
@@ -234,6 +237,7 @@ export default function WalletPage() {
 										onError: (err) => toast.error(err instanceof Error ? err.message : 'Rescan failed'),
 									})
 								}
+								aria-label='Rescan blockchain history'
 								title='Rescan blockchain history'
 								className={WALLET_BTN_ICON}
 							>
@@ -244,6 +248,7 @@ export default function WalletPage() {
 								<AlertDialogTrigger asChild>
 									<Button
 										type='button'
+										aria-label='Unload watch-only wallet'
 										title='Unload watch-only wallet'
 										className={`${WALLET_BTN_ICON} hover:text-[#E15364]`}
 									>
@@ -253,10 +258,10 @@ export default function WalletPage() {
 								<AlertDialogContent className={WALLET_DIALOG}>
 									<GradientBorderFromTop />
 									<AlertDialogHeader>
-										<AlertDialogTitle className='font-outfit text-[20px] font-[400] text-white'>
+										<AlertDialogTitle className='font-outfit text-[20px] font-[400] text-white text-left'>
 											Unload &quot;{currentWallet.name}&quot;?
 										</AlertDialogTitle>
-										<AlertDialogDescription className='text-white/60 text-[13px] leading-relaxed'>
+										<AlertDialogDescription className='text-white/60 text-[13px] text-left leading-relaxed'>
 											Closes this watch-only wallet in Bitcoin Roots without deleting its files on disk. You can reload
 											it anytime from the Wallet onboarding screen.
 										</AlertDialogDescription>
@@ -280,22 +285,16 @@ export default function WalletPage() {
 						</div>
 					</div>
 
-					{/* Recessed Balance Stage (matches Home Globe inner rounded-2xl container) */}
-					<div
-						className='relative overflow-hidden rounded-2xl bg-[#191616] border border-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] p-5 flex flex-col sm:flex-row sm:items-end justify-between gap-4'
-						style={{
-							backgroundImage:
-								'radial-gradient(ellipse at 12% 100%, rgba(247, 147, 26, 0.07) 0%, rgba(247, 147, 26, 0) 58%)',
-						}}
-					>
+					{/* Balance & primary actions directly on the card surface */}
+					<div className='flex flex-col sm:flex-row sm:items-end justify-between gap-4 pt-1'>
 						<button
 							type='button'
 							onClick={toggleUnit}
 							title='Click to switch between BTC and sats'
 							className='text-left cursor-pointer group'
 						>
-							<div className='text-[12px] text-white/45 mb-1'>Confirmed Balance</div>
-							<div className='font-outfit text-[26px] sm:text-[30px] font-[500] leading-none tracking-tight tabular-nums flex items-baseline gap-2'>
+							<div className='text-[12px] text-white/45 mb-1.5'>Confirmed Balance</div>
+							<div className='font-outfit text-[28px] sm:text-[32px] font-[500] leading-none tracking-tight tabular-nums flex items-baseline gap-2'>
 								<span className='bg-text-gradient bg-clip-text text-transparent'>{balanceNum}</span>
 								<span className='text-[14px] sm:text-[15px] font-[400] text-white/45'>{balanceSuffix}</span>
 							</div>
@@ -316,13 +315,13 @@ export default function WalletPage() {
 							</div>
 						</button>
 
-						<div className='flex items-center gap-2.5 shrink-0'>
+						<div className='flex items-center gap-2 shrink-0'>
 							<Button type='button' onClick={() => setActiveTab('receive')} className={WALLET_BTN_SECONDARY}>
-								<QrCode className='size-4' />
+								<QrCode className='size-4 text-white/75' />
 								Receive
 							</Button>
-							<Button type='button' onClick={() => setActiveTab('psbt')} className={WALLET_BTN_PRIMARY}>
-								<Layers className='size-4' />
+							<Button type='button' onClick={() => setActiveTab('psbt')} className={WALLET_BTN_SECONDARY}>
+								<Layers className='size-4 text-[#FF9F2D]' />
 								Build PSBT
 							</Button>
 						</div>
@@ -330,9 +329,11 @@ export default function WalletPage() {
 
 					{/* Live Rescan Progress */}
 					{scanProgress !== null && (
-						<div className={`${WALLET_INSET} px-4 py-3 flex flex-col gap-2`}>
+						<div className='pt-3.5 border-t border-white/[0.06] flex flex-col gap-2'>
 							<div className='flex items-center justify-between text-[12px]'>
-								<span className='text-[#FF9F2D] font-[500]'>Rescanning blockchain · {scanProgress.toFixed(1)}%</span>
+								<span className='text-[#FF9F2D] font-[500] tabular-nums'>
+									Rescanning blockchain · {scanProgress.toFixed(1)}%
+								</span>
 								<span className='text-white/45'>Balances update automatically</span>
 							</div>
 							<div className='h-1.5 w-full rounded-full bg-white/10 overflow-hidden'>
@@ -350,10 +351,10 @@ export default function WalletPage() {
 			<Card className={WALLET_CARD}>
 				<GradientBorderTopBottom depth='7%' />
 				<CardContent className='p-5 sm:p-6'>
-					<Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as WalletTab)} className='gap-4'>
-						<div className='relative w-full after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[1.5px] after:bg-white/20'>
+					<Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as WalletTab)} className='gap-5'>
+						<div className='relative w-full after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[1.5px] after:bg-white/15'>
 							<HorizontalFadeScroll>
-								<TabsList className='relative flex bg-transparent rounded-none h-auto p-0 gap-1 z-10 w-max'>
+								<TabsList className='relative flex bg-transparent dark:bg-transparent rounded-none h-auto p-0 gap-2 z-10 w-max'>
 									<TabsTrigger value='activity' className={WALLET_TAB_TRIGGER}>
 										Activity
 									</TabsTrigger>
@@ -415,12 +416,8 @@ export default function WalletPage() {
 				<DialogContent showCloseButton={false} className={`${WALLET_DIALOG} sm:max-w-2xl max-h-[88vh] p-6`}>
 					<GradientBorderFromTop />
 					<DialogClose asChild>
-						<button
-							type='button'
-							aria-label='Close'
-							className='absolute top-4 right-4 w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors cursor-pointer z-10'
-						>
-							<XIcon className='w-3.5 h-3.5 text-white/75' />
+						<button type='button' aria-label='Close' className={WALLET_DIALOG_CLOSE}>
+							<XIcon className='w-3 h-3 text-white/70' />
 						</button>
 					</DialogClose>
 					<DialogHeader className='sr-only'>

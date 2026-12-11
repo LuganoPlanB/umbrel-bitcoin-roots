@@ -15,23 +15,18 @@ import {useWalletUnreadCount} from '@/hooks/useWalletStream'
 
 import {cn} from '@/lib/utils'
 
+const ROUTE_TO_TAB: Record<string, string> = {
+	'/': '/',
+	'/wallet': 'wallet',
+	'/insights': 'insights',
+	'/settings': 'settings',
+}
+
 export default function Dock({className}: {className?: string}) {
 	const {pathname} = useLocation()
 	const walletUnread = useWalletUnreadCount()
-	// We don't have subroutes, so exact matching covers all valid paths
-	// and allows the Dock to not show a selected tab on 404 routes that start with a valid route (e.g. '/insightss')
-	// Query parameters (?tab=advanced) don't affect pathname, so this is safe
-	const activeTab =
-		pathname === '/'
-			? '/'
-			: pathname === '/wallet'
-				? 'wallet'
-				: pathname === '/insights'
-					? 'insights'
-					: pathname === '/settings'
-						? 'settings'
-						: // On 404 routes we don't highlight any tab
-							'none'
+	// Exact matching covers all valid paths and leaves 404 routes unselected
+	const activeTab = ROUTE_TO_TAB[pathname] ?? 'none'
 
 	return (
 		<Tabs value={activeTab} className={cn('w-max', className)}>
@@ -85,7 +80,7 @@ function DockTrigger({
 		<TabsTrigger
 			value={value}
 			asChild
-			className='cursor-pointer rounded-full py-4.5 px-3 data-[state=active]:bg-transparent transition-colors'
+			className='cursor-pointer rounded-full border-none py-4.5 px-3 data-[state=active]:bg-transparent dark:data-[state=active]:bg-transparent dark:data-[state=active]:border-transparent data-[state=active]:shadow-none transition-colors'
 		>
 			<NavLink
 				to={to}
@@ -119,10 +114,7 @@ function DockTrigger({
 
 				<span className='text-[12px] font-[400]'>{label}</span>
 				{badge && !active && (
-					<span
-						aria-label='New wallet activity'
-						className='w-1.5 h-1.5 rounded-full bg-[#3DD68C] shadow-[0_0_6px_#3DD68C]'
-					/>
+					<span aria-label='New wallet activity' className='w-1.5 h-1.5 rounded-full bg-[#3DD68C]' />
 				)}
 			</NavLink>
 		</TabsTrigger>

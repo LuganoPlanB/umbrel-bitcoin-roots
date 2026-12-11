@@ -10,7 +10,7 @@ import {GradientBorderFromTop} from '@/components/shared/GradientBorders'
 import {useWalletTransactions} from '@/hooks/useWallet'
 import {formatDisplayAmount, truncateMiddle} from '@/lib/wallet-import'
 import {timeAgoShort} from '@/lib/time-ago-short'
-import {WALLET_DIALOG, WALLET_INSET, WALLET_PANEL} from './styles'
+import {WALLET_DIALOG, WALLET_DIALOG_CLOSE, WALLET_SURFACE} from './styles'
 
 import type {WalletTransaction} from '#types'
 
@@ -36,9 +36,12 @@ export function WalletActivity({
 
 	if (isLoading) {
 		return (
-			<div className='flex flex-col gap-2 py-2'>
+			<div className='flex flex-col divide-y divide-white/[0.06]'>
 				{['row-1', 'row-2', 'row-3'].map((k) => (
-					<div key={k} className='h-16 rounded-xl bg-white/[0.04] animate-pulse' />
+					<div key={k} className='py-3.5 flex items-center justify-between gap-3'>
+						<div className='h-9 w-48 rounded-lg bg-white/[0.04] animate-pulse' />
+						<div className='h-9 w-24 rounded-lg bg-white/[0.04] animate-pulse' />
+					</div>
 				))}
 			</div>
 		)
@@ -46,9 +49,9 @@ export function WalletActivity({
 
 	if (transactions.length === 0) {
 		return (
-			<div className={`${WALLET_PANEL} py-12 px-6 text-center`}>
-				<p className='font-outfit text-[16px] font-[500] text-white/85'>No transactions yet</p>
-				<p className='text-[13px] text-white/45 mt-1 max-w-sm mx-auto'>
+			<div className='py-12 px-4 text-center'>
+				<p className='font-outfit text-[16px] font-[400] text-white/85'>No transactions yet</p>
+				<p className='text-[13px] text-white/45 mt-1 max-w-sm mx-auto leading-relaxed'>
 					Receive funds on this watch-only wallet or click the rescan icon above to scan older blockchain history.
 				</p>
 			</div>
@@ -57,25 +60,28 @@ export function WalletActivity({
 
 	return (
 		<>
-			<div className={`${WALLET_PANEL} overflow-hidden divide-y divide-white/[0.06]`}>
+			<div className='divide-y divide-white/[0.06] -mx-2'>
 				{transactions.map((tx, idx) => {
 					const isReceive = tx.category === 'receive'
 					const isPending = tx.confirmations <= 0
 					const rowKey = `${tx.txid}-${tx.category}-${tx.address}-${idx}`
+					const confSubtitle = isPending
+						? 'Unconfirmed'
+						: `${tx.confirmations.toLocaleString()} confs${tx.blockHeight ? ` · Block ${tx.blockHeight.toLocaleString()}` : ''}`
 
 					return (
 						<button
 							key={rowKey}
 							type='button'
 							onClick={() => setSelectedTx(tx)}
-							className='group w-full px-4 py-3 hover:bg-white/[0.035] transition-colors flex items-center justify-between gap-3 text-left cursor-pointer'
+							className='group w-full px-2.5 py-3 rounded-lg hover:bg-white/[0.03] transition-colors flex items-center justify-between gap-3 text-left cursor-pointer'
 						>
 							<div className='flex items-center gap-3 min-w-0'>
 								<div
 									className={`w-8 h-8 rounded-full shrink-0 flex items-center justify-center ${
 										isReceive
-											? 'bg-[#3DD68C]/10 text-[#3DD68C] border border-[#3DD68C]/25'
-											: 'bg-[#E15364]/10 text-[#E15364] border border-[#E15364]/25'
+											? 'bg-[#3DD68C]/10 text-[#3DD68C] border border-[#3DD68C]/20'
+											: 'bg-[#E15364]/10 text-[#E15364] border border-[#E15364]/20'
 									}`}
 								>
 									{isReceive ? <ArrowDownLeft className='size-3.5' /> : <ArrowUpRight className='size-3.5' />}
@@ -87,22 +93,18 @@ export function WalletActivity({
 											{tx.label ? ` · ${tx.label}` : ''}
 										</span>
 										{tx.address && (
-											<span className='rounded-sm bg-[#2C2C2C] px-1.5 py-0.5 font-mono text-[11px] text-white/55'>
+											<span className='rounded bg-white/[0.05] px-1.5 py-0.5 font-mono text-[11px] text-white/50'>
 												{truncateMiddle(tx.address, 6, 4)}
 											</span>
 										)}
 										{isPending && (
-											<span className='inline-flex items-center gap-1 rounded-full bg-[#F7931A]/15 text-[#FF9F2D] px-2 py-0.5 text-[10px] font-[500]'>
+											<span className='inline-flex items-center gap-1 rounded-full bg-[#F7931A]/12 text-[#FF9F2D] px-2 py-0.5 text-[10px] font-[500]'>
 												<Clock className='size-3' />
 												Mempool
 											</span>
 										)}
 									</div>
-									<div className='text-[11px] text-white/45 mt-0.5'>
-										{isPending
-											? 'Unconfirmed'
-											: `${tx.confirmations.toLocaleString()} confs${tx.blockHeight ? ` · Block ${tx.blockHeight.toLocaleString()}` : ''}`}
-									</div>
+									<div className='text-[11px] text-white/45 mt-0.5 tabular-nums'>{confSubtitle}</div>
 								</div>
 							</div>
 
@@ -124,17 +126,13 @@ export function WalletActivity({
 				})}
 			</div>
 
-			{/* Transaction Detail Dialog — exact Connect modal style */}
+			{/* Transaction Detail Dialog — exact Connect modal style (single detail surface, no double boxing) */}
 			<Dialog open={Boolean(selectedTx)} onOpenChange={(open) => !open && setSelectedTx(null)}>
-				<DialogContent showCloseButton={false} className={`${WALLET_DIALOG} sm:max-w-[540px] max-h-[90vh] p-6 gap-5`}>
+				<DialogContent showCloseButton={false} className={`${WALLET_DIALOG} sm:max-w-[540px] max-h-[90vh] p-6 gap-4`}>
 					<GradientBorderFromTop />
 					<DialogClose asChild>
-						<button
-							type='button'
-							aria-label='Close'
-							className='absolute top-4 right-4 w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors cursor-pointer z-10'
-						>
-							<XIcon className='w-3.5 h-3.5 text-white/75' />
+						<button type='button' aria-label='Close' className={WALLET_DIALOG_CLOSE}>
+							<XIcon className='w-3 h-3 text-white/70' />
 						</button>
 					</DialogClose>
 					<DialogHeader className='pr-8 text-left'>
@@ -147,11 +145,11 @@ export function WalletActivity({
 					</DialogHeader>
 
 					{selectedTx && (
-						<div className='flex flex-col gap-3.5 text-[13px] min-w-0 overflow-y-auto'>
-							<div className={`${WALLET_INSET} px-4 py-3.5 flex items-center justify-between gap-3`}>
-								<span className='text-white/55'>Amount</span>
+						<div className='flex flex-col gap-4 text-[13px] min-w-0 overflow-y-auto'>
+							<div className='flex items-baseline justify-between gap-3 pt-1'>
+								<span className='text-[12px] text-white/50'>Amount</span>
 								<span
-									className={`font-mono text-[16px] font-[500] ${
+									className={`font-outfit font-mono tabular-nums text-[22px] font-[500] tracking-tight ${
 										selectedTx.category === 'receive' ? 'text-[#3DD68C]' : 'text-white'
 									}`}
 								>
@@ -159,11 +157,11 @@ export function WalletActivity({
 								</span>
 							</div>
 
-							<div className={`${WALLET_PANEL} divide-y divide-white/[0.06] overflow-hidden min-w-0`}>
+							<div className={`${WALLET_SURFACE} divide-y divide-white/[0.06] overflow-hidden min-w-0`}>
 								<div className='px-4 h-[42px] grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4'>
 									<span className='text-white/55 shrink-0'>Status</span>
 									<span
-										className={`text-right truncate ${selectedTx.confirmations > 0 ? 'text-[#3DD68C]' : 'text-[#FF9F2D]'}`}
+										className={`text-right truncate tabular-nums ${selectedTx.confirmations > 0 ? 'text-[#3DD68C]' : 'text-[#FF9F2D]'}`}
 									>
 										{selectedTx.confirmations > 0
 											? `${selectedTx.confirmations.toLocaleString()} confirmations`
@@ -173,7 +171,7 @@ export function WalletActivity({
 								{selectedTx.blockHeight && (
 									<div className='px-4 h-[42px] grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4'>
 										<span className='text-white/55 shrink-0'>Block Height</span>
-										<span className='font-mono text-white/90 text-right truncate'>
+										<span className='font-mono tabular-nums text-white/90 text-right truncate'>
 											{selectedTx.blockHeight.toLocaleString()}
 										</span>
 									</div>
@@ -181,7 +179,7 @@ export function WalletActivity({
 								{selectedTx.time > 0 && (
 									<div className='px-4 h-[42px] grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4'>
 										<span className='text-white/55 shrink-0'>Time</span>
-										<span className='text-white/85 text-right truncate'>
+										<span className='text-white/85 text-right truncate tabular-nums'>
 											{new Date(selectedTx.time * 1000).toLocaleString()}
 										</span>
 									</div>
@@ -189,7 +187,7 @@ export function WalletActivity({
 								{selectedTx.feeBtc !== null && (
 									<div className='px-4 h-[42px] grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4'>
 										<span className='text-white/55 shrink-0'>Network Fee</span>
-										<span className='font-mono text-white/90 text-right truncate'>
+										<span className='font-mono tabular-nums text-white/90 text-right truncate'>
 											{formatDisplayAmount(selectedTx.feeBtc, 'sats', {hide: privacyBlur})}
 										</span>
 									</div>
@@ -210,6 +208,7 @@ export function WalletActivity({
 											<Button
 												type='button'
 												variant='ghost'
+												aria-label='Copy address'
 												className='h-6 w-6 p-0 shrink-0 text-white/60 hover:text-white hover:bg-transparent cursor-pointer'
 												onClick={() => handleCopy(selectedTx.address, 'Address')}
 											>
@@ -231,6 +230,7 @@ export function WalletActivity({
 										<Button
 											type='button'
 											variant='ghost'
+											aria-label='Copy transaction ID'
 											className='h-6 w-6 p-0 shrink-0 text-white/60 hover:text-white hover:bg-transparent cursor-pointer'
 											onClick={() => handleCopy(selectedTx.txid, 'TxID')}
 										>

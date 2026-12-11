@@ -37,11 +37,11 @@ import {
 	WALLET_BTN_SECONDARY,
 	WALLET_DIALOG,
 	WALLET_INPUT,
-	WALLET_INSET,
-	WALLET_PANEL,
+	WALLET_LABEL,
 	WALLET_SEGMENT_ACTIVE,
 	WALLET_SEGMENT_IDLE,
 	WALLET_SEGMENT_WRAP,
+	WALLET_SURFACE,
 	WALLET_TEXTAREA,
 } from './styles'
 
@@ -56,6 +56,12 @@ type BarcodeDetectorLike = {
 function getBarcodeDetectorCtor(): (new (opts: {formats: string[]}) => BarcodeDetectorLike) | null {
 	const w = globalThis as unknown as {BarcodeDetector?: new (opts: {formats: string[]}) => BarcodeDetectorLike}
 	return typeof w.BarcodeDetector === 'function' ? w.BarcodeDetector : null
+}
+
+function stepBadgeTone(done: boolean, active: boolean): string {
+	if (done) return 'bg-[#3DD68C]/15 text-[#3DD68C]'
+	if (active) return 'bg-[#F7931A]/20 text-[#FF9F2D] ring-1 ring-[#F7931A]/40'
+	return 'bg-white/[0.06] text-white/45'
 }
 
 function AnimatedUrQr({psbtBase64}: {psbtBase64: string}) {
@@ -85,33 +91,35 @@ function AnimatedUrQr({psbtBase64}: {psbtBase64: string}) {
 	return (
 		<div className='flex flex-col items-center gap-3'>
 			{/* High-contrast white quiet zone for instant hardware camera lock (Jade / SeedSigner / Passport) */}
-			<div className='p-3 rounded-2xl bg-white shadow-lg'>
-				<QrSvg value={currentFrame} width={212} height={212} level='L' bgColor='#FFFFFF' fgColor='#111111' />
+			<div className='p-3 rounded-xl bg-white shadow-md'>
+				<QrSvg value={currentFrame} width={204} height={204} level='L' bgColor='#FFFFFF' fgColor='#111111' />
 			</div>
 
-			<div className='flex flex-wrap items-center justify-center gap-2 text-[11px] text-white/60'>
-				<span className='font-mono'>
+			<div className='flex flex-col items-center gap-2 text-[11px] text-white/55'>
+				<span className='font-mono tabular-nums'>
 					UR:CRYPTO-PSBT ·{' '}
 					{frames.length > 1 ? `Frame ${(frameIndex % frames.length) + 1} / ${frames.length}` : 'Single QR'}
 				</span>
-				{frames.length > 1 && (
+				<div className='flex items-center justify-center gap-2'>
+					{frames.length > 1 && (
+						<button
+							type='button'
+							onClick={() => setPaused((p) => !p)}
+							className='inline-flex items-center gap-1 rounded-full bg-white/[0.06] border border-white/10 hover:border-white/20 px-2.5 py-0.5 text-white cursor-pointer transition-colors'
+						>
+							{paused ? <Play className='size-3' /> : <Pause className='size-3' />}
+							{paused ? 'Resume' : 'Pause'}
+						</button>
+					)}
 					<button
 						type='button'
-						onClick={() => setPaused((p) => !p)}
-						className='inline-flex items-center gap-1 rounded-full bg-[#2B2525] border border-white/10 hover:border-white/20 px-2.5 py-0.5 text-white cursor-pointer'
+						onClick={() => setDensity((d) => (d === 'normal' ? 'compact' : 'normal'))}
+						className='rounded-full bg-white/[0.06] border border-white/10 hover:border-white/20 px-2.5 py-0.5 text-white/80 cursor-pointer transition-colors'
+						title='Adjust QR frame density for camera distance'
 					>
-						{paused ? <Play className='size-3' /> : <Pause className='size-3' />}
-						{paused ? 'Resume' : 'Pause'}
+						{density === 'normal' ? 'Larger QR' : 'Fewer Frames'}
 					</button>
-				)}
-				<button
-					type='button'
-					onClick={() => setDensity((d) => (d === 'normal' ? 'compact' : 'normal'))}
-					className='rounded-full bg-[#2B2525] border border-white/10 hover:border-white/20 px-2.5 py-0.5 text-white/80 cursor-pointer'
-					title='Adjust QR frame density for camera distance'
-				>
-					{density === 'normal' ? 'Larger QR' : 'Fewer Frames'}
-				</button>
+				</div>
 			</div>
 		</div>
 	)
@@ -369,44 +377,42 @@ export function WalletPsbtBuilder({
 		setScannerOpen(false)
 	}
 
+	const steps = [
+		{n: 1 as const, label: 'Select & Build'},
+		{n: 2 as const, label: 'Sign Offline'},
+		{n: 3 as const, label: 'Verify & Broadcast'},
+	]
+
 	return (
 		<div className='flex flex-col gap-5'>
-			{/* Clean 3-step pipeline bar */}
-			<div className={`${WALLET_INSET} px-4 py-2.5 flex items-center justify-between gap-3 text-[12px]`}>
-				<div className='flex items-center gap-4 sm:gap-6 overflow-x-auto'>
-					{[
-						{n: 1 as const, label: 'Select & Build'},
-						{n: 2 as const, label: 'Sign Offline'},
-						{n: 3 as const, label: 'Verify & Broadcast'},
-					].map((s) => {
+			{/* Clean hairline-separated 3-step bar directly on the workspace canvas */}
+			<div className='pb-3.5 border-b border-white/[0.06] flex items-center justify-between gap-3 text-[12px]'>
+				<div className='flex items-center gap-3 sm:gap-5 overflow-x-auto'>
+					{steps.map((s, idx) => {
 						const active = step === s.n
 						const done = step > s.n || Boolean(broadcastTxid)
 						let stepTone = 'text-white/40'
 						if (active) stepTone = 'text-[#FF9F2D] font-[500]'
 						else if (done) stepTone = 'text-[#3DD68C]'
 						return (
-							<button
-								key={s.n}
-								type='button'
-								disabled={s.n > 1 && !built}
-								onClick={() => (s.n === 1 || built ? setStep(s.n) : undefined)}
-								className={`inline-flex items-center gap-2 whitespace-nowrap transition-colors ${stepTone} ${
-									s.n === 1 || built ? 'cursor-pointer' : 'cursor-not-allowed'
-								}`}
-							>
-								<span
-									className={`w-5 h-5 rounded-full text-[11px] font-mono inline-flex items-center justify-center ${
-										done
-											? 'bg-[#3DD68C]/15 text-[#3DD68C]'
-											: active
-												? 'bg-[#F7931A]/20 text-[#FF9F2D] ring-1 ring-[#F7931A]/40'
-												: 'bg-white/[0.06] text-white/45'
+							<div key={s.n} className='flex items-center gap-3 sm:gap-5 shrink-0'>
+								<button
+									type='button'
+									disabled={s.n > 1 && !built}
+									onClick={() => (s.n === 1 || built ? setStep(s.n) : undefined)}
+									className={`inline-flex items-center gap-2 whitespace-nowrap transition-colors ${stepTone} ${
+										s.n === 1 || built ? 'cursor-pointer' : 'cursor-not-allowed'
 									}`}
 								>
-									{done ? <Check className='size-3' /> : s.n}
-								</span>
-								<span>{s.label}</span>
-							</button>
+									<span
+										className={`w-5 h-5 rounded-full text-[11px] font-mono inline-flex items-center justify-center ${stepBadgeTone(done, active)}`}
+									>
+										{done ? <Check className='size-3' /> : s.n}
+									</span>
+									<span>{s.label}</span>
+								</button>
+								{idx < steps.length - 1 && <span aria-hidden className='hidden sm:block h-px w-5 bg-white/10' />}
+							</div>
 						)
 					})}
 				</div>
@@ -414,168 +420,184 @@ export function WalletPsbtBuilder({
 					<button
 						type='button'
 						onClick={handleReset}
-						className='text-white/45 hover:text-white inline-flex items-center gap-1 shrink-0 cursor-pointer'
+						aria-label='Start over'
 						title='Start over'
+						className='inline-flex items-center gap-1.5 text-[12px] text-white/45 hover:text-white shrink-0 cursor-pointer transition-colors'
 					>
 						<RotateCcw className='size-3.5' />
+						<span className='hidden sm:inline'>Reset</span>
 					</button>
 				)}
 			</div>
 
-			{/* STEP 1: Build Unsigned PSBT */}
+			{/* STEP 1: Build Unsigned PSBT — directly on card surface with crisp hairlines */}
 			{step === 1 && (
-				<form onSubmit={handleBuild} className='flex flex-col gap-4'>
-					<div className={`${WALLET_INSET} px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-[12px]`}>
+				<form onSubmit={handleBuild} className='flex flex-col gap-5'>
+					{/* Inline coin selection status (no extra nested card) */}
+					<div className='flex flex-wrap items-center justify-between gap-2 text-[12px]'>
 						{selectedUtxos.length > 0 ? (
 							<>
 								<div className='text-white/80'>
-									<span className='text-[#FF9F2D] font-[500]'>Coin Control:</span> spending{' '}
-									<span className='text-white font-[500]'>{selectedUtxos.length} UTXO(s)</span> (
-									<span className='font-mono'>{formatDisplayAmount(availableTotalBtc, unit, {hide: privacyBlur})}</span>
-									)
+									<span className='text-[#FF9F2D] font-[500]'>Coin Control</span>
+									<span className='text-white/30 mx-1.5'>·</span>
+									<span>Spending {selectedUtxos.length} UTXO(s)</span>
+									<span className='text-white/30 mx-1.5'>·</span>
+									<span className='font-mono tabular-nums text-white'>
+										{formatDisplayAmount(availableTotalBtc, unit, {hide: privacyBlur})}
+									</span>
 								</div>
 								<button
 									type='button'
 									onClick={onClearSelection}
-									className='text-white/55 hover:text-white underline cursor-pointer'
+									className='text-white/55 hover:text-white underline underline-offset-2 cursor-pointer transition-colors'
 								>
 									Use auto-select
 								</button>
 							</>
 						) : (
-							<div className='text-white/60'>
-								Coin selection: <span className='text-white font-[500]'>Automatic</span> · Spendable pool{' '}
-								<span className='font-mono text-white/85'>
+							<div className='text-white/55'>
+								Coin selection: <span className='text-white/90 font-[500]'>Automatic</span>
+								<span className='text-white/25 mx-1.5'>·</span>
+								Spendable pool{' '}
+								<span className='font-mono tabular-nums text-white/85'>
 									{formatDisplayAmount(availableTotalBtc, unit, {hide: privacyBlur})}
 								</span>
 							</div>
 						)}
 					</div>
 
-					<div className={`${WALLET_PANEL} p-4 sm:p-5 flex flex-col gap-4`}>
-						<div className='grid grid-cols-1 md:grid-cols-[1fr_200px] gap-3'>
-							<div className='flex flex-col gap-1.5'>
-								<label htmlFor='psbt-recipient' className='text-[12px] font-[500] text-white/75'>
-									Recipient Address
+					{/* Recipient & Amount */}
+					<div className='grid grid-cols-1 md:grid-cols-[1fr_210px] gap-4'>
+						<div className='flex flex-col gap-1.5'>
+							<label htmlFor='psbt-recipient' className={WALLET_LABEL}>
+								Recipient Address
+							</label>
+							<Input
+								id='psbt-recipient'
+								value={recipient}
+								onChange={(e) => setRecipient(e.target.value)}
+								placeholder='bc1q... or bc1p...'
+								required
+								className={`${WALLET_INPUT} font-mono text-[12px]`}
+							/>
+						</div>
+						<div className='flex flex-col gap-1.5'>
+							<div className='flex items-center justify-between'>
+								<label htmlFor='psbt-amount' className={WALLET_LABEL}>
+									Amount (BTC)
 								</label>
-								<Input
-									id='psbt-recipient'
-									value={recipient}
-									onChange={(e) => setRecipient(e.target.value)}
-									placeholder='bc1q... or bc1p...'
-									required
-									className={`${WALLET_INPUT} font-mono text-[12px]`}
-								/>
+								<button
+									type='button'
+									onClick={() => {
+										setSendMax((v) => !v)
+										if (!sendMax) setAmountBtc(availableTotalBtc.toFixed(8))
+									}}
+									className={`text-[11px] font-[500] cursor-pointer transition-colors ${
+										sendMax ? 'text-[#FF9F2D]' : 'text-white/45 hover:text-white'
+									}`}
+								>
+									{sendMax ? 'Max active' : 'Use max'}
+								</button>
 							</div>
-							<div className='flex flex-col gap-1.5'>
-								<div className='flex items-center justify-between'>
-									<label htmlFor='psbt-amount' className='text-[12px] font-[500] text-white/75'>
-										Amount (BTC)
-									</label>
-									<button
-										type='button'
-										onClick={() => {
-											setSendMax((v) => !v)
-											if (!sendMax) setAmountBtc(availableTotalBtc.toFixed(8))
-										}}
-										className={`text-[11px] px-2 py-0.5 rounded-full cursor-pointer transition-colors ${
-											sendMax ? 'bg-[#F7931A]/20 text-[#FF9F2D]' : 'text-white/50 hover:text-white'
-										}`}
-									>
-										Max
-									</button>
-								</div>
-								<Input
-									id='psbt-amount'
-									type='number'
-									step='0.00000001'
-									min='0.00000546'
-									disabled={sendMax}
-									value={sendMax ? availableTotalBtc.toFixed(8) : amountBtc}
-									onChange={(e) => setAmountBtc(e.target.value)}
-									placeholder='0.05000000'
-									required
-									className={`${WALLET_INPUT} font-mono text-[13px]`}
-								/>
-							</div>
+							<Input
+								id='psbt-amount'
+								type='number'
+								step='0.00000001'
+								min='0.00000546'
+								disabled={sendMax}
+								value={sendMax ? availableTotalBtc.toFixed(8) : amountBtc}
+								onChange={(e) => setAmountBtc(e.target.value)}
+								placeholder='0.05000000'
+								required
+								className={`${WALLET_INPUT} font-mono tabular-nums text-[13px]`}
+							/>
+						</div>
+					</div>
+
+					{/* Fee Rate & Options */}
+					<div className='flex flex-col gap-3 pt-4 border-t border-white/[0.06]'>
+						<div className='flex flex-wrap items-center justify-between gap-2'>
+							<span className={WALLET_LABEL}>Fee Rate</span>
+							<span className='text-[11px] text-white/45 tabular-nums'>
+								Node min relay: {fees?.minRelaySatVb ?? 1} sat/vB
+							</span>
 						</div>
 
-						{/* Fee presets + custom sat/vB */}
-						<div className='flex flex-col gap-2.5 pt-2 border-t border-white/[0.06]'>
-							<div className='flex flex-wrap items-center justify-between gap-2'>
-								<span className='text-[12px] font-[500] text-white/75'>Fee Rate (sat/vB)</span>
-								<span className='text-[11px] text-white/45'>Node min relay: {fees?.minRelaySatVb ?? 1} sat/vB</span>
+						<div className='grid grid-cols-2 sm:grid-cols-4 gap-2'>
+							{[
+								{label: 'Economy (~4h)', val: fees?.economySatVb ?? 2},
+								{label: 'Standard (~1h)', val: fees?.hourSatVb ?? 4},
+								{label: 'Fast (~30m)', val: fees?.halfHourSatVb ?? 6},
+								{label: 'Next Block', val: fees?.fastestSatVb ?? 10},
+							].map((preset) => {
+								const active = Math.abs(effectiveFeeRate - preset.val) < 0.05
+								return (
+									<button
+										key={preset.label}
+										type='button'
+										onClick={() => setFeeRate(String(preset.val))}
+										className={`rounded-lg px-3 py-2 text-left border transition-colors cursor-pointer ${
+											active
+												? 'bg-[#F7931A]/[0.09] border-[#F7931A]/45 text-[#FF9F2D]'
+												: 'bg-white/[0.025] border-white/[0.07] text-white/70 hover:border-white/18 hover:text-white'
+										}`}
+									>
+										<div className='text-[11px] opacity-75'>{preset.label}</div>
+										<div className='font-mono tabular-nums text-[13px] font-[500] mt-0.5'>{preset.val} sat/vB</div>
+									</button>
+								)
+							})}
+						</div>
+
+						<div className='flex flex-wrap items-center justify-between gap-4 pt-1'>
+							<div className='flex items-center gap-2'>
+								<label htmlFor='psbt-custom-fee' className='text-[12px] text-white/55'>
+									Custom
+								</label>
+								<Input
+									id='psbt-custom-fee'
+									type='number'
+									step='0.1'
+									min={fees?.minRelaySatVb ?? 1}
+									value={feeRate || String(effectiveFeeRate)}
+									onChange={(e) => setFeeRate(e.target.value)}
+									className={`${WALLET_INPUT} w-24 h-8 font-mono tabular-nums text-[12px]`}
+								/>
+								<span className='text-[12px] text-white/45'>sat/vB</span>
 							</div>
 
-							<div className='grid grid-cols-2 sm:grid-cols-4 gap-2'>
-								{[
-									{label: 'Economy (~4h)', val: fees?.economySatVb ?? 2},
-									{label: 'Standard (~1h)', val: fees?.hourSatVb ?? 4},
-									{label: 'Fast (~30m)', val: fees?.halfHourSatVb ?? 6},
-									{label: 'Next Block', val: fees?.fastestSatVb ?? 10},
-								].map((preset) => {
-									const active = Math.abs(effectiveFeeRate - preset.val) < 0.05
-									return (
-										<button
-											key={preset.label}
-											type='button'
-											onClick={() => setFeeRate(String(preset.val))}
-											className={`rounded-xl px-3 py-2 text-left border transition-colors cursor-pointer ${
-												active
-													? 'bg-[#2B2220] border-[#F7931A]/55 text-[#FF9F2D]'
-													: 'bg-[#191616] border-white/[0.07] text-white/70 hover:border-white/20'
-											}`}
-										>
-											<div className='text-[11px] opacity-75'>{preset.label}</div>
-											<div className='font-mono text-[13px] font-[500] mt-0.5'>{preset.val} sat/vB</div>
-										</button>
-									)
-								})}
-							</div>
-
-							<div className='flex flex-wrap items-center justify-between gap-4 pt-2'>
-								<div className='flex items-center gap-2'>
-									<span className='text-[12px] text-white/55'>Custom:</span>
-									<Input
-										type='number'
-										step='0.1'
-										min={fees?.minRelaySatVb ?? 1}
-										value={feeRate || String(effectiveFeeRate)}
-										onChange={(e) => setFeeRate(e.target.value)}
-										className={`${WALLET_INPUT} w-24 h-8 font-mono text-[12px]`}
-									/>
-									<span className='text-[12px] text-white/45'>sat/vB</span>
+							<div className='flex flex-wrap items-center gap-4'>
+								<div className='inline-flex items-center gap-2 text-[12px] text-white/75'>
+									<Toggle name='psbt-rbf' checked={replaceable} onToggle={setReplaceable} />
+									<span>Full RBF</span>
 								</div>
 
-								<div className='flex items-center gap-4'>
-									<div className='inline-flex items-center gap-2.5 text-[12px] text-white/75'>
-										<Toggle name='psbt-rbf' checked={replaceable} onToggle={setReplaceable} />
-										<span>Full RBF</span>
-									</div>
-
-									<div className={WALLET_SEGMENT_WRAP}>
-										{([0, 2] as const).map((v) => (
-											<button
-												key={v}
-												type='button'
-												onClick={() => setPsbtVersion(v)}
-												className={`px-2.5 py-1 rounded-lg text-[11px] font-[500] cursor-pointer transition-colors ${
-													psbtVersion === v ? WALLET_SEGMENT_ACTIVE : WALLET_SEGMENT_IDLE
-												}`}
-												title={
-													v === 0 ? 'Best compatibility with Jade, SeedSigner, Coldcard, Passport' : 'BIP 370 PSBT v2'
-												}
-											>
-												PSBT v{v}
-											</button>
-										))}
-									</div>
+								<div className={WALLET_SEGMENT_WRAP}>
+									{([0, 2] as const).map((v) => (
+										<button
+											key={v}
+											type='button'
+											onClick={() => setPsbtVersion(v)}
+											className={`px-2.5 py-1 rounded-md text-[11px] font-[500] cursor-pointer transition-colors ${
+												psbtVersion === v ? WALLET_SEGMENT_ACTIVE : WALLET_SEGMENT_IDLE
+											}`}
+											title={
+												v === 0 ? 'Best compatibility with Jade, SeedSigner, Coldcard, Passport' : 'BIP 370 PSBT v2'
+											}
+										>
+											PSBT v{v}
+										</button>
+									))}
 								</div>
 							</div>
 						</div>
 					</div>
 
-					<div className='flex justify-end'>
+					{/* Footer CTA */}
+					<div className='flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-white/[0.06]'>
+						<span className='text-[12px] text-white/45'>
+							Unsigned PSBT only — sign offline on your hardware device.
+						</span>
 						<Button type='submit' disabled={buildPsbt.isPending} className={WALLET_BTN_PRIMARY}>
 							{buildPsbt.isPending ? 'Building PSBT...' : 'Build Unsigned PSBT'}
 						</Button>
@@ -583,39 +605,37 @@ export function WalletPsbtBuilder({
 				</form>
 			)}
 
-			{/* STEP 2: Airgapped QR / File Signing Handoff */}
+			{/* STEP 2: Airgapped QR / File Signing Handoff — clean hairline split, no nested cards */}
 			{step === 2 && built && (
-				<div className='grid grid-cols-1 md:grid-cols-2 gap-4 items-start'>
+				<div className='grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-white/[0.06]'>
 					{/* Left: Animated UR QR + Download + Copy */}
-					<div className={`${WALLET_PANEL} p-4 sm:p-5 flex flex-col items-center gap-4`}>
-						<div className='w-full flex items-center justify-between text-[12px]'>
+					<div className='pb-6 md:pb-0 md:pr-6 flex flex-col items-center gap-4'>
+						<div className='w-full flex items-center justify-between text-[13px]'>
 							<span className='font-[500] text-white'>Scan with Hardware Signer</span>
-							<span className='rounded-full bg-[#F7931A]/15 text-[#FF9F2D] px-2.5 py-0.5 text-[10px] font-mono'>
-								PSBT v{built.psbtVersion}
-							</span>
+							<span className='font-mono text-[11px] text-[#FF9F2D]'>PSBT v{built.psbtVersion}</span>
 						</div>
 
 						<AnimatedUrQr psbtBase64={built.psbt} />
 
-						<p className='text-[11px] text-white/45 text-center leading-relaxed'>
+						<p className='text-[11px] text-white/45 text-center leading-relaxed max-w-xs'>
 							Works with Blockstream Jade, SeedSigner, Passport, Keystone, Krux, Coldcard Q, and Sparrow.
 						</p>
 
 						<div className='grid grid-cols-2 gap-2 w-full'>
-							<Button type='button' onClick={handleDownloadPsbt} className={`${WALLET_BTN_SECONDARY} h-8 text-[12px]`}>
+							<Button type='button' onClick={handleDownloadPsbt} className={`${WALLET_BTN_SECONDARY} text-[12px]`}>
 								<Download className='size-3.5' />
 								Download .psbt
 							</Button>
-							<Button type='button' onClick={handleCopyBase64} className={`${WALLET_BTN_SECONDARY} h-8 text-[12px]`}>
+							<Button type='button' onClick={handleCopyBase64} className={`${WALLET_BTN_SECONDARY} text-[12px]`}>
 								{copied ? <Check className='size-3.5 text-[#3DD68C]' /> : <Copy className='size-3.5' />}
 								{copied ? 'Copied' : 'Copy Base64'}
 							</Button>
 						</div>
 
-						<div className={`${WALLET_INSET} w-full p-3 text-[11px] flex flex-col gap-1.5`}>
-							<div className='flex justify-between text-white/55'>
+						<div className='w-full pt-3 border-t border-white/[0.06] text-[12px] flex flex-col gap-1.5'>
+							<div className='flex justify-between gap-2 text-white/55'>
 								<span>Network Fee</span>
-								<span className='font-mono text-white'>
+								<span className='font-mono tabular-nums text-white'>
 									{built.feeSat.toLocaleString()} sats ({built.feeRateSatVb} sat/vB)
 								</span>
 							</div>
@@ -624,7 +644,7 @@ export function WalletPsbtBuilder({
 									<span className='truncate'>
 										{o.isChange ? 'Change' : 'Recipient'} ({truncateMiddle(o.address, 6, 4)})
 									</span>
-									<span className='font-mono text-white/90 shrink-0'>
+									<span className='font-mono tabular-nums text-white/90 shrink-0'>
 										{formatDisplayAmount(o.amountBtc, unit, {hide: privacyBlur})}
 									</span>
 								</div>
@@ -633,7 +653,7 @@ export function WalletPsbtBuilder({
 					</div>
 
 					{/* Right: Import Signed PSBT */}
-					<div className={`${WALLET_PANEL} p-4 sm:p-5 flex flex-col gap-3.5`}>
+					<div className='pt-6 md:pt-0 md:pl-6 flex flex-col gap-3.5'>
 						<div>
 							<div className='text-[13px] font-[500] text-white'>Import Signed PSBT</div>
 							<p className='text-[12px] text-white/50 mt-0.5 leading-relaxed'>
@@ -654,7 +674,7 @@ export function WalletPsbtBuilder({
 							<Button
 								type='button'
 								onClick={() => fileInputRef.current?.click()}
-								className={`${WALLET_BTN_SECONDARY} h-8 text-[12px]`}
+								className={`${WALLET_BTN_SECONDARY} text-[12px]`}
 							>
 								<Upload className='size-3.5' />
 								Upload .psbt
@@ -668,7 +688,7 @@ export function WalletPsbtBuilder({
 										? 'Scan signed UR QR from Jade / SeedSigner'
 										: 'Webcam scanning requires HTTPS or localhost'
 								}
-								className={`${WALLET_BTN_SECONDARY} h-8 text-[12px] disabled:opacity-40`}
+								className={`${WALLET_BTN_SECONDARY} text-[12px]`}
 							>
 								<Camera className='size-3.5' />
 								{scannerOpen ? 'Stop Camera' : 'Scan QR'}
@@ -685,7 +705,7 @@ export function WalletPsbtBuilder({
 							<div className='rounded-xl overflow-hidden bg-black border border-[#F7931A]/40 relative'>
 								<video ref={videoRef} className='w-full h-44 object-cover' muted playsInline />
 								{scanProgress.total > 0 && (
-									<div className='absolute bottom-2 inset-x-2 rounded-lg bg-black/80 px-2.5 py-1 text-[11px] text-[#FF9F2D] text-center font-mono'>
+									<div className='absolute bottom-2 inset-x-2 rounded-lg bg-black/80 px-2.5 py-1 text-[11px] text-[#FF9F2D] text-center font-mono tabular-nums'>
 										Scanning UR QR: {scanProgress.received} / {scanProgress.total} parts
 									</div>
 								)}
@@ -697,11 +717,11 @@ export function WalletPsbtBuilder({
 							onChange={(e) => setSignedPsbtInput(e.target.value)}
 							rows={4}
 							placeholder='Paste signed PSBT Base64 (cHNidP...)'
-							className={`${WALLET_TEXTAREA} font-mono text-[11px] min-h-[104px]`}
+							className={`${WALLET_TEXTAREA} font-mono text-[11px] min-h-[116px]`}
 						/>
 
 						{inspection && !inspection.complete && (
-							<div className='rounded-xl bg-[#F7931A]/10 border border-[#F7931A]/30 px-3 py-2 text-[12px] text-[#FF9F2D]'>
+							<div className='rounded-lg bg-[#F7931A]/10 border border-[#F7931A]/25 px-3 py-2 text-[12px] text-[#FF9F2D]'>
 								Partial PSBT loaded ({inspection.signaturesCollected} signature(s)). Add the next cosigner&apos;s PSBT
 								to merge via <code className='font-mono'>combinepsbt</code>.
 							</div>
@@ -721,53 +741,60 @@ export function WalletPsbtBuilder({
 
 			{/* STEP 3: Final Review & Broadcast */}
 			{step === 3 && inspection && (
-				<div className={`${WALLET_PANEL} p-5 flex flex-col gap-4`}>
+				<div className='flex flex-col gap-4'>
 					{broadcastTxid ? (
-						<div className='flex flex-col items-center text-center gap-3 py-4'>
-							<div className='w-11 h-11 rounded-full bg-[#3DD68C]/15 border border-[#3DD68C]/30 flex items-center justify-center text-[#3DD68C]'>
-								<CheckCircle2 className='size-6' />
+						<div className='flex flex-col items-center text-center gap-3 py-6'>
+							<div className='w-10 h-10 rounded-full bg-[#3DD68C]/15 border border-[#3DD68C]/25 flex items-center justify-center text-[#3DD68C]'>
+								<CheckCircle2 className='size-5' />
 							</div>
-							<h3 className='font-outfit text-[20px] font-[500] text-white'>Transaction Broadcast</h3>
-							<p className='font-mono text-[12px] text-white/65 break-all max-w-md'>{broadcastTxid}</p>
+							<h3 className='font-outfit text-[20px] font-[400] text-white'>Transaction Broadcast</h3>
+							<p className='font-mono text-[12px] text-white/60 break-all max-w-md'>{broadcastTxid}</p>
 							<Button type='button' onClick={handleReset} className={`${WALLET_BTN_PRIMARY} mt-1`}>
 								Build Another PSBT
 							</Button>
 						</div>
 					) : (
 						<>
-							<div className='flex items-center justify-between gap-2'>
+							<div className='flex flex-wrap items-center justify-between gap-2'>
 								<div className='flex items-center gap-2'>
-									<CheckCircle2 className='size-5 text-[#3DD68C]' />
-									<span className='font-outfit text-[18px] font-[500] text-white'>Ready to Broadcast</span>
+									<CheckCircle2 className='size-4 text-[#3DD68C]' />
+									<span className='font-outfit text-[17px] font-[400] text-white'>Ready to Broadcast</span>
 								</div>
-								<span className='rounded-full bg-[#3DD68C]/15 text-[#3DD68C] px-2.5 py-0.5 text-[11px] font-[500]'>
+								<span className='inline-flex items-center gap-1.5 text-[12px] text-[#3DD68C] font-[500]'>
+									<span className='w-1.5 h-1.5 rounded-full bg-[#3DD68C]' />
 									All inputs signed
 								</span>
 							</div>
 
-							<div className={`${WALLET_INSET} divide-y divide-white/[0.06] text-[12px] overflow-hidden`}>
-								<div className='px-4 h-[40px] flex items-center justify-between gap-2'>
-									<span className='text-white/55'>TxID</span>
-									<span className='font-mono text-white truncate'>{inspection.txid}</span>
+							<div className={`${WALLET_SURFACE} divide-y divide-white/[0.06] text-[13px] overflow-hidden`}>
+								<div className='px-4 h-[42px] grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4'>
+									<span className='text-white/55 shrink-0'>TxID</span>
+									<span className='font-mono text-[12px] text-white text-right truncate' title={inspection.txid}>
+										{inspection.txid}
+									</span>
 								</div>
-								<div className='px-4 h-[40px] flex items-center justify-between gap-2'>
-									<span className='text-white/55'>Network Fee</span>
-									<span className='font-mono text-white'>
+								<div className='px-4 h-[42px] grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4'>
+									<span className='text-white/55 shrink-0'>Network Fee</span>
+									<span className='font-mono tabular-nums text-white text-right truncate'>
 										{inspection.feeSat !== null ? `${inspection.feeSat.toLocaleString()} sats` : 'Unknown'}
 										{inspection.feeRateSatVb !== null ? ` (${inspection.feeRateSatVb} sat/vB)` : ''}
 									</span>
 								</div>
-								<div className='px-4 h-[40px] flex items-center justify-between gap-2'>
-									<span className='text-white/55'>RBF Signaling</span>
-									<span className='text-white/85'>{inspection.rbf ? 'Enabled (BIP125)' : 'Disabled'}</span>
+								<div className='px-4 h-[42px] grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4'>
+									<span className='text-white/55 shrink-0'>RBF Signaling</span>
+									<span className='text-white/85 text-right truncate'>
+										{inspection.rbf ? 'Enabled (BIP125)' : 'Disabled'}
+									</span>
 								</div>
 								{inspection.outputs.map((o, idx) => (
 									<div
 										key={`${o.address ?? 'out'}-${idx}`}
-										className='px-4 h-[40px] flex items-center justify-between gap-2'
+										className='px-4 h-[42px] grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4'
 									>
-										<span className='text-white/55 font-mono truncate'>{o.address ?? o.type}</span>
-										<span className='font-mono text-white shrink-0'>
+										<span className='text-white/55 font-mono text-[12px] truncate' title={o.address ?? o.type}>
+											{o.address ?? o.type}
+										</span>
+										<span className='font-mono tabular-nums text-white shrink-0'>
 											{formatDisplayAmount(o.amountBtc, unit, {hide: privacyBlur})}
 										</span>
 									</div>
@@ -789,10 +816,10 @@ export function WalletPsbtBuilder({
 									<AlertDialogContent className={WALLET_DIALOG}>
 										<GradientBorderFromTop />
 										<AlertDialogHeader>
-											<AlertDialogTitle className='font-outfit text-[20px] font-[400] text-white'>
+											<AlertDialogTitle className='font-outfit text-[20px] font-[400] text-white text-left'>
 												Broadcast this transaction?
 											</AlertDialogTitle>
-											<AlertDialogDescription className='text-white/60 text-[13px] leading-relaxed'>
+											<AlertDialogDescription className='text-white/60 text-[13px] text-left leading-relaxed'>
 												Your node will verify mempool acceptance via{' '}
 												<code className='text-white/80'>testmempoolaccept</code> and broadcast TxID{' '}
 												<code className='text-white/80'>{truncateMiddle(inspection.txid, 10, 8)}</code> to the Bitcoin

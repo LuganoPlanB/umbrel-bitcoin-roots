@@ -16,10 +16,9 @@ import {
 	WALLET_BTN_SECONDARY,
 	WALLET_CARD,
 	WALLET_INPUT,
-	WALLET_PANEL,
+	WALLET_LABEL,
 	WALLET_SEGMENT_ACTIVE,
 	WALLET_SEGMENT_IDLE,
-	WALLET_SEGMENT_WRAP,
 	WALLET_SELECT_CONTENT,
 	WALLET_SELECT_TRIGGER,
 	WALLET_TEXTAREA,
@@ -28,7 +27,7 @@ import {
 type ImportMode = 'descriptor' | 'xpub' | 'file'
 type RescanMode = 'now' | 'height' | 'genesis'
 
-const SUPPORTED_SIGNERS = ['Blockstream Jade', 'SeedSigner', 'Coldcard', 'Passport', 'Keystone', 'Krux', 'Sparrow']
+const SUPPORTED_SIGNERS_TEXT = 'Blockstream Jade, SeedSigner, Coldcard, Passport, Keystone, Krux, and Sparrow'
 
 export function WalletOnboarding({
 	pruned,
@@ -135,21 +134,20 @@ export function WalletOnboarding({
 	const content = (
 		<form onSubmit={handleSubmit} className='flex flex-col gap-5'>
 			{/* Header */}
-			<div className='flex flex-col items-center text-center gap-2 pt-1'>
+			<div className={isModal ? 'flex flex-col gap-1.5 pr-8 text-left' : 'flex flex-col gap-1.5 text-left'}>
 				<div className='inline-flex items-center gap-1.5 text-[12px] text-[#3DD68C] font-[500]'>
-					<ShieldCheck className='size-4' />
-					<span>100% Watch-Only · Private Keys Never Touch Your Umbrel</span>
+					<ShieldCheck className='size-3.5' />
+					<span>Watch-Only · Private Keys Never Touch Your Umbrel</span>
 				</div>
 				<h2 className='font-outfit text-[20px] font-[400] text-white leading-tight'>Add a Watch-Only Wallet</h2>
-				<p className='text-[13px] text-white/55 max-w-md leading-relaxed'>
-					Monitor balances, control UTXOs, build offline PSBTs for your hardware signer, and get live transaction alerts
-					directly from your node.
+				<p className='text-[13px] text-white/55 max-w-xl leading-relaxed'>
+					Monitor balances, control UTXOs, and build offline PSBTs for your hardware signer directly from your node.
 				</p>
 			</div>
 
 			{/* Reload existing unloaded wallets on disk */}
 			{!isModal && unloadedWallets.length > 0 && (
-				<div className={`${WALLET_PANEL} px-4 py-3.5 flex flex-wrap items-center justify-between gap-3`}>
+				<div className='rounded-xl bg-white/[0.03] border border-white/[0.07] px-4 py-3 flex flex-wrap items-center justify-between gap-3'>
 					<div>
 						<div className='text-[13px] font-[500] text-white'>Saved wallets on disk</div>
 						<div className='text-[12px] text-white/50'>Reload a previously unloaded watch-only wallet.</div>
@@ -176,8 +174,8 @@ export function WalletOnboarding({
 				</div>
 			)}
 
-			{/* 3 Import Method Selector Cards */}
-			<div className='grid grid-cols-1 sm:grid-cols-3 gap-2.5'>
+			{/* 3 Import Method Selector Options */}
+			<div className='grid grid-cols-1 sm:grid-cols-3 gap-2'>
 				{[
 					{
 						id: 'descriptor' as const,
@@ -205,25 +203,27 @@ export function WalletOnboarding({
 							key={item.id}
 							type='button'
 							onClick={() => setMode(item.id)}
-							className={`text-left rounded-2xl p-3.5 border transition-all cursor-pointer ${
+							className={`text-left rounded-xl p-3 border transition-colors cursor-pointer ${
 								active
-									? 'bg-[#292220] border-[#F7931A]/55 shadow-[inset_0_1px_0_rgba(247,147,26,0.18)]'
-									: 'bg-gradient-to-b from-[#241F1F] to-[#1A1616] border-white/[0.07] hover:border-white/20'
+									? 'bg-[#F7931A]/[0.09] border-[#F7931A]/45'
+									: 'bg-white/[0.025] border-white/[0.07] hover:border-white/18'
 							}`}
 						>
-							<Icon className={`size-4 mb-2 ${active ? 'text-[#FF9F2D]' : 'text-white/55'}`} />
-							<div className='text-[13px] font-[500] text-white'>{item.title}</div>
-							<div className='text-[11px] text-white/50 mt-0.5 leading-snug'>{item.desc}</div>
+							<div className='flex items-center gap-2'>
+								<Icon className={`size-4 shrink-0 ${active ? 'text-[#FF9F2D]' : 'text-white/50'}`} />
+								<span className='text-[13px] font-[500] text-white'>{item.title}</span>
+							</div>
+							<div className='text-[11px] text-white/45 mt-1 leading-snug'>{item.desc}</div>
 						</button>
 					)
 				})}
 			</div>
 
-			{/* Main Form Surface */}
-			<div className={`${WALLET_PANEL} p-4 sm:p-5 flex flex-col gap-4`}>
+			{/* Form Fields directly on the card/dialog surface */}
+			<div className='flex flex-col gap-4 pt-4 border-t border-white/[0.06]'>
 				{/* Wallet Name */}
 				<div className='flex flex-col gap-1.5'>
-					<label htmlFor='wallet-name' className='text-[12px] font-[500] text-white/75'>
+					<label htmlFor='wallet-name' className={WALLET_LABEL}>
 						Wallet Name
 					</label>
 					<Input
@@ -240,7 +240,7 @@ export function WalletOnboarding({
 				{/* Descriptor mode */}
 				{mode === 'descriptor' && (
 					<div className='flex flex-col gap-1.5'>
-						<label htmlFor='wallet-descriptor' className='text-[12px] font-[500] text-white/75'>
+						<label htmlFor='wallet-descriptor' className={WALLET_LABEL}>
 							Output Descriptor (Public Only)
 						</label>
 						<Textarea
@@ -274,7 +274,7 @@ export function WalletOnboarding({
 				{mode === 'xpub' && (
 					<div className='flex flex-col gap-3.5'>
 						<div className='flex flex-col gap-1.5'>
-							<label htmlFor='wallet-xpub' className='text-[12px] font-[500] text-white/75'>
+							<label htmlFor='wallet-xpub' className={WALLET_LABEL}>
 								Extended Public Key (xpub / zpub / ypub / tpub)
 							</label>
 							<Textarea
@@ -293,29 +293,29 @@ export function WalletOnboarding({
 						</div>
 						<div className='grid grid-cols-1 sm:grid-cols-3 gap-3'>
 							<div className='flex flex-col gap-1.5'>
-								<span className='text-[12px] font-[500] text-white/75'>Script Type</span>
+								<span className={WALLET_LABEL}>Script Type</span>
 								<Select
 									value={scriptType}
 									onValueChange={(v) => handleScriptTypeChange(v as 'wpkh' | 'tr' | 'sh-wpkh')}
 								>
-									<SelectTrigger className={`${WALLET_SELECT_TRIGGER} w-full rounded-xl h-10 text-[12px]`}>
+									<SelectTrigger className={`${WALLET_SELECT_TRIGGER} w-full text-[12px]`}>
 										<SelectValue />
 									</SelectTrigger>
 									<SelectContent className={WALLET_SELECT_CONTENT}>
-										<SelectItem value='tr' className='rounded-xl focus:bg-white/8 focus:text-white'>
+										<SelectItem value='tr' className='rounded-lg focus:bg-white/8 focus:text-white'>
 											Taproot (bc1p · BIP86)
 										</SelectItem>
-										<SelectItem value='wpkh' className='rounded-xl focus:bg-white/8 focus:text-white'>
+										<SelectItem value='wpkh' className='rounded-lg focus:bg-white/8 focus:text-white'>
 											Native SegWit (bc1q · BIP84)
 										</SelectItem>
-										<SelectItem value='sh-wpkh' className='rounded-xl focus:bg-white/8 focus:text-white'>
+										<SelectItem value='sh-wpkh' className='rounded-lg focus:bg-white/8 focus:text-white'>
 											Nested SegWit (3... · BIP49)
 										</SelectItem>
 									</SelectContent>
 								</Select>
 							</div>
 							<div className='flex flex-col gap-1.5'>
-								<label htmlFor='wallet-mfp' className='text-[12px] font-[500] text-white/75'>
+								<label htmlFor='wallet-mfp' className={WALLET_LABEL}>
 									Fingerprint (optional)
 								</label>
 								<Input
@@ -328,7 +328,7 @@ export function WalletOnboarding({
 								/>
 							</div>
 							<div className='flex flex-col gap-1.5'>
-								<label htmlFor='wallet-path' className='text-[12px] font-[500] text-white/75'>
+								<label htmlFor='wallet-path' className={WALLET_LABEL}>
 									Derivation Path
 								</label>
 								<Input
@@ -356,16 +356,16 @@ export function WalletOnboarding({
 						<button
 							type='button'
 							onClick={() => fileInputRef.current?.click()}
-							className='rounded-xl border border-dashed border-white/15 bg-[#191616] hover:border-[#F7931A]/45 p-6 flex flex-col items-center gap-1.5 transition-colors cursor-pointer'
+							className='rounded-xl border border-dashed border-white/15 bg-white/[0.02] hover:border-[#F7931A]/45 p-5 flex flex-col items-center gap-1.5 transition-colors cursor-pointer'
 						>
-							<Upload className='size-5 text-[#FF9F2D] mb-0.5' />
+							<Upload className='size-4 text-[#FF9F2D] mb-0.5' />
 							<span className='text-[13px] text-white font-[500]'>
 								Select Sparrow, Coldcard, Jade, Passport, or Keystone export
 							</span>
 							<span className='text-[11px] text-white/45'>Parsed locally in your browser · public keys only</span>
 						</button>
 						{fileSourceLabel && (
-							<div className='rounded-xl bg-[#3DD68C]/10 border border-[#3DD68C]/25 px-3 py-2 text-[12px] text-[#3DD68C] flex items-center gap-2'>
+							<div className='rounded-lg bg-[#3DD68C]/10 border border-[#3DD68C]/25 px-3 py-2 text-[12px] text-[#3DD68C] flex items-center gap-2'>
 								<CheckCircle2 className='size-4 shrink-0' />
 								<span className='truncate'>{fileSourceLabel}</span>
 							</div>
@@ -375,9 +375,9 @@ export function WalletOnboarding({
 				)}
 
 				{/* Rescan Range */}
-				<div className='flex flex-col gap-2 pt-1'>
-					<span className='text-[12px] font-[500] text-white/75'>Blockchain Rescan</span>
-					<div className={`${WALLET_SEGMENT_WRAP} w-full grid grid-cols-1 sm:grid-cols-3`}>
+				<div className='flex flex-col gap-2 pt-3 border-t border-white/[0.06]'>
+					<span className={WALLET_LABEL}>Blockchain Rescan</span>
+					<div className='grid w-full grid-cols-1 sm:grid-cols-3 rounded-lg bg-[#1A1616] border border-white/[0.07] p-0.5 gap-0.5'>
 						{[
 							{id: 'now' as const, label: 'New Wallet (Skip)'},
 							{id: 'height' as const, label: 'From Block Height'},
@@ -390,7 +390,7 @@ export function WalletOnboarding({
 								key={opt.id}
 								type='button'
 								onClick={() => setRescanMode(opt.id)}
-								className={`rounded-lg px-3 py-1.5 text-[12px] font-[500] transition-colors cursor-pointer ${
+								className={`rounded-md px-3 py-1.5 text-[12px] font-[500] transition-colors cursor-pointer ${
 									rescanMode === opt.id ? WALLET_SEGMENT_ACTIVE : WALLET_SEGMENT_IDLE
 								}`}
 							>
@@ -406,9 +406,9 @@ export function WalletOnboarding({
 								max={tipHeight || undefined}
 								value={rescanHeight}
 								onChange={(e) => setRescanHeight(e.target.value)}
-								className={`${WALLET_INPUT} w-44 h-9 font-mono text-[13px]`}
+								className={`${WALLET_INPUT} w-44 font-mono tabular-nums text-[13px]`}
 							/>
-							<span className='text-[12px] text-white/45'>
+							<span className='text-[12px] text-white/45 tabular-nums'>
 								{pruned
 									? `Pruned minimum: block ${pruneHeight.toLocaleString()}`
 									: `Current tip: block ${tipHeight.toLocaleString()}`}
@@ -418,18 +418,11 @@ export function WalletOnboarding({
 				</div>
 			</div>
 
-			{/* Compatible signers footer strip */}
-			<div className='flex flex-wrap items-center justify-center gap-1.5 text-[11px] text-white/45'>
-				<span>Compatible with</span>
-				{SUPPORTED_SIGNERS.map((s) => (
-					<span key={s} className='rounded-full bg-[#241F1F] border border-white/[0.07] px-2.5 py-0.5 text-white/65'>
-						{s}
-					</span>
-				))}
-			</div>
+			{/* Restrained compatible signers line */}
+			<p className='text-[11px] text-white/40'>Compatible with {SUPPORTED_SIGNERS_TEXT}.</p>
 
 			{/* Actions */}
-			<div className='flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/[0.08]'>
+			<div className='flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-white/[0.06]'>
 				{!isModal && onOpenTools ? (
 					<button
 						type='button'
@@ -461,7 +454,7 @@ export function WalletOnboarding({
 	return (
 		<Card className={WALLET_CARD}>
 			<GradientBorderTopBottom depth='7%' />
-			<CardContent className='p-5 sm:p-7'>{content}</CardContent>
+			<CardContent className='p-5 sm:p-6'>{content}</CardContent>
 		</Card>
 	)
 }
