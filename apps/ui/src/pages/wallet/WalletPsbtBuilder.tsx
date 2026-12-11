@@ -59,9 +59,9 @@ function getBarcodeDetectorCtor(): (new (opts: {formats: string[]}) => BarcodeDe
 }
 
 function stepBadgeTone(done: boolean, active: boolean): string {
-	if (done) return 'bg-[#3DD68C]/15 text-[#3DD68C]'
-	if (active) return 'bg-[#F7931A]/20 text-[#FF9F2D] ring-1 ring-[#F7931A]/40'
-	return 'bg-white/[0.06] text-white/45'
+	if (done) return 'bg-[#3DD68C]/15 text-[#3DD68C] border border-transparent'
+	if (active) return 'bg-[#F7931A]/20 text-[#FF9F2D] border border-[#F7931A]/45'
+	return 'bg-white/[0.06] text-white/45 border border-white/[0.08]'
 }
 
 function AnimatedUrQr({psbtBase64}: {psbtBase64: string}) {
@@ -387,7 +387,7 @@ export function WalletPsbtBuilder({
 		<div className='flex flex-col gap-5'>
 			{/* Clean hairline-separated 3-step bar directly on the workspace canvas */}
 			<div className='pb-3.5 border-b border-white/[0.06] flex items-center justify-between gap-3 text-[12px]'>
-				<div className='flex items-center gap-3 sm:gap-5 overflow-x-auto'>
+				<div className='flex flex-wrap items-center gap-x-3 gap-y-2 sm:gap-x-5'>
 					{steps.map((s, idx) => {
 						const active = step === s.n
 						const done = step > s.n || Boolean(broadcastTxid)
@@ -405,7 +405,7 @@ export function WalletPsbtBuilder({
 									}`}
 								>
 									<span
-										className={`w-5 h-5 rounded-full text-[11px] font-mono inline-flex items-center justify-center ${stepBadgeTone(done, active)}`}
+										className={`w-5 h-5 min-w-5 min-h-5 shrink-0 aspect-square rounded-full box-border text-[11px] leading-none font-mono inline-flex items-center justify-center ${stepBadgeTone(done, active)}`}
 									>
 										{done ? <Check className='size-3' /> : s.n}
 									</span>
@@ -744,7 +744,7 @@ export function WalletPsbtBuilder({
 				<div className='flex flex-col gap-4'>
 					{broadcastTxid ? (
 						<div className='flex flex-col items-center text-center gap-3 py-6'>
-							<div className='w-10 h-10 rounded-full bg-[#3DD68C]/15 border border-[#3DD68C]/25 flex items-center justify-center text-[#3DD68C]'>
+							<div className='w-10 h-10 shrink-0 aspect-square rounded-full bg-[#3DD68C]/15 border border-[#3DD68C]/25 flex items-center justify-center text-[#3DD68C]'>
 								<CheckCircle2 className='size-5' />
 							</div>
 							<h3 className='font-outfit text-[20px] font-[400] text-white'>Transaction Broadcast</h3>
@@ -761,7 +761,7 @@ export function WalletPsbtBuilder({
 									<span className='font-outfit text-[17px] font-[400] text-white'>Ready to Broadcast</span>
 								</div>
 								<span className='inline-flex items-center gap-1.5 text-[12px] text-[#3DD68C] font-[500]'>
-									<span className='w-1.5 h-1.5 rounded-full bg-[#3DD68C]' />
+									<span className='w-1.5 h-1.5 shrink-0 aspect-square rounded-full bg-[#3DD68C]' />
 									All inputs signed
 								</span>
 							</div>

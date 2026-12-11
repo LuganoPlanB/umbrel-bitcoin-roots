@@ -163,7 +163,7 @@ export function WalletReceive({
 									type='button'
 									disabled={setAddressLabel.isPending || !receive?.address}
 									onClick={handleSaveLabel}
-									className={`${WALLET_BTN_SECONDARY} h-9 w-9 p-0 shrink-0 rounded-lg`}
+									className={`${WALLET_BTN_SECONDARY} h-9 w-9 p-0 has-[>svg]:px-0 shrink-0 rounded-lg`}
 									aria-label='Save label'
 									title='Save label'
 								>
@@ -212,7 +212,7 @@ export function WalletReceive({
 							>
 								<div className='min-w-0 flex items-center gap-2.5'>
 									<span
-										className={`w-1.5 h-1.5 rounded-full shrink-0 ${entry.used ? 'bg-[#F7931A]' : 'bg-[#3DD68C]'}`}
+										className={`w-1.5 h-1.5 rounded-full shrink-0 aspect-square ${entry.used ? 'bg-[#F7931A]' : 'bg-[#3DD68C]'}`}
 									/>
 									<span className='font-mono text-[12px] text-white/85 truncate'>
 										{truncateMiddle(entry.address, 12, 8)}

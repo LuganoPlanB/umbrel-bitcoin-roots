@@ -78,7 +78,7 @@ export function WalletActivity({
 						>
 							<div className='flex items-center gap-3 min-w-0'>
 								<div
-									className={`w-8 h-8 rounded-full shrink-0 flex items-center justify-center ${
+									className={`w-8 h-8 rounded-full shrink-0 aspect-square flex items-center justify-center ${
 										isReceive
 											? 'bg-[#3DD68C]/10 text-[#3DD68C] border border-[#3DD68C]/20'
 											: 'bg-[#E15364]/10 text-[#E15364] border border-[#E15364]/20'
@@ -209,7 +209,7 @@ export function WalletActivity({
 												type='button'
 												variant='ghost'
 												aria-label='Copy address'
-												className='h-6 w-6 p-0 shrink-0 text-white/60 hover:text-white hover:bg-transparent cursor-pointer'
+												className='h-6 w-6 p-0 has-[>svg]:px-0 shrink-0 text-white/60 hover:text-white hover:bg-transparent cursor-pointer'
 												onClick={() => handleCopy(selectedTx.address, 'Address')}
 											>
 												{copiedId === selectedTx.address ? (
@@ -231,7 +231,7 @@ export function WalletActivity({
 											type='button'
 											variant='ghost'
 											aria-label='Copy transaction ID'
-											className='h-6 w-6 p-0 shrink-0 text-white/60 hover:text-white hover:bg-transparent cursor-pointer'
+											className='h-6 w-6 p-0 has-[>svg]:px-0 shrink-0 text-white/60 hover:text-white hover:bg-transparent cursor-pointer'
 											onClick={() => handleCopy(selectedTx.txid, 'TxID')}
 										>
 											{copiedId === selectedTx.txid ? (

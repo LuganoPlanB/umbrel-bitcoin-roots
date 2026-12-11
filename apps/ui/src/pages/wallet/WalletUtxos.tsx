@@ -54,7 +54,7 @@ export function WalletUtxos({
 				{['u-1', 'u-2', 'u-3'].map((k) => (
 					<div key={k} className='py-3.5 flex items-center justify-between gap-3'>
 						<div className='h-8 w-52 rounded-lg bg-white/[0.04] animate-pulse' />
-						<div className='h-8 w-8 rounded-full bg-white/[0.04] animate-pulse' />
+						<div className='h-8 w-8 shrink-0 aspect-square rounded-full bg-white/[0.04] animate-pulse' />
 					</div>
 				))}
 			</div>

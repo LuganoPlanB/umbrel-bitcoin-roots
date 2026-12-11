@@ -165,10 +165,18 @@ export default function WalletPage() {
 
 	return (
 		<div className='flex flex-col gap-5 pb-24'>
-			{/* Hero Watch-Only Balance Card — calm hairline hierarchy matching Settings & Home */}
+			{/* Hero Watch-Only Balance Card — flat surface with subtle warm Bitcoin Roots glow */}
 			<Card className={WALLET_CARD}>
+				<div
+					aria-hidden
+					className='pointer-events-none absolute inset-0 rounded-3xl'
+					style={{
+						backgroundImage:
+							'radial-gradient(ellipse at 12% 100%, rgba(247, 147, 26, 0.08) 0%, rgba(247, 147, 26, 0) 58%)',
+					}}
+				/>
 				<GradientBorderTopBottom depth='7%' />
-				<CardContent className='p-5 sm:p-6 flex flex-col gap-4'>
+				<CardContent className='relative p-5 sm:p-6 flex flex-col gap-4'>
 					{/* Top row: Wallet switcher + watch-only status + clean icon toolbar */}
 					<div className='flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/[0.06]'>
 						<div className='flex flex-wrap items-center gap-3 min-w-0'>
@@ -198,7 +206,7 @@ export default function WalletPage() {
 							)}
 
 							<div className='inline-flex items-center gap-1.5 text-[12px] text-white/55'>
-								<span className='w-1.5 h-1.5 rounded-full bg-[#3DD68C]' />
+								<span className='w-1.5 h-1.5 shrink-0 aspect-square rounded-full bg-[#3DD68C] shadow-[0_0_6px_rgba(61,214,140,0.55)]' />
 								<span className='text-[#3DD68C] font-[500]'>Watch-only</span>
 								<span className='text-white/25'>·</span>
 								<span>{SCRIPT_LABELS[currentWallet.scriptType] ?? 'Descriptor'}</span>
@@ -315,13 +323,13 @@ export default function WalletPage() {
 							</div>
 						</button>
 
-						<div className='flex items-center gap-2 shrink-0'>
+						<div className='flex items-center gap-2.5 shrink-0'>
 							<Button type='button' onClick={() => setActiveTab('receive')} className={WALLET_BTN_SECONDARY}>
-								<QrCode className='size-4 text-white/75' />
+								<QrCode className='size-4' />
 								Receive
 							</Button>
-							<Button type='button' onClick={() => setActiveTab('psbt')} className={WALLET_BTN_SECONDARY}>
-								<Layers className='size-4 text-[#FF9F2D]' />
+							<Button type='button' onClick={() => setActiveTab('psbt')} className={WALLET_BTN_PRIMARY}>
+								<Layers className='size-4' />
 								Build PSBT
 							</Button>
 						</div>

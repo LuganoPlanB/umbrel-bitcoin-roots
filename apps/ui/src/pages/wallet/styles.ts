@@ -23,13 +23,13 @@ export const WALLET_SELECT_CONTENT =
 	'rounded-xl border border-white/10 bg-[#241F1F] text-white shadow-2xl backdrop-blur-2xl'
 
 export const WALLET_BTN_PRIMARY =
-	'cursor-pointer rounded-full h-9 px-4 bg-[#F7931A] hover:bg-[#FF9F2D] text-[#171717] font-[600] text-[13px] shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] border border-transparent transition-colors disabled:opacity-100 disabled:bg-white/[0.07] disabled:text-white/35 disabled:shadow-none disabled:border-white/[0.06]'
+	'cursor-pointer rounded-full h-9 px-4 bg-[#F7931A] hover:bg-[#FF9F2D] text-[#171717] font-[600] text-[13px] shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_4px_14px_rgba(247,147,26,0.22)] border border-[#FF9F2D]/40 transition-all duration-150 disabled:opacity-100 disabled:bg-white/[0.07] disabled:text-white/35 disabled:shadow-none disabled:border-white/[0.06]'
 
 export const WALLET_BTN_SECONDARY =
-	'cursor-pointer rounded-full h-9 px-4 bg-[#2B2525] dark:bg-[#2B2525] border border-white/12 dark:border-white/12 hover:bg-[#352E2E] dark:hover:bg-[#352E2E] hover:border-white/20 text-white/90 hover:text-white font-[500] text-[13px] shadow-none transition-colors disabled:opacity-45'
+	'cursor-pointer rounded-full h-9 px-4 bg-button-gradient dark:bg-button-gradient border border-white/10 dark:border-white/10 hover:border-white/20 hover:bg-none hover:bg-[#332C2C] dark:hover:bg-none dark:hover:bg-[#332C2C] text-white/90 hover:text-white font-[500] text-[13px] shadow-none transition-colors disabled:opacity-45'
 
 export const WALLET_BTN_ICON =
-	'cursor-pointer rounded-full h-8 w-8 p-0 bg-white/[0.05] dark:bg-white/[0.05] border border-white/[0.08] dark:border-white/[0.08] hover:border-white/18 hover:bg-white/[0.11] dark:hover:bg-white/[0.11] text-white/65 hover:text-white shadow-none transition-colors'
+	'cursor-pointer rounded-full h-8 w-8 p-0 has-[>svg]:px-0 shrink-0 aspect-square bg-[#2B2525] dark:bg-[#2B2525] border border-white/10 dark:border-white/10 hover:border-white/20 hover:bg-[#352E2E] dark:hover:bg-[#352E2E] text-white/65 hover:text-white shadow-none transition-colors'
 
 export const WALLET_TAB_TRIGGER =
 	'relative cursor-pointer flex-none h-auto px-2.5 pt-1 pb-3 text-[12px] font-[500] bg-transparent data-[state=active]:bg-transparent dark:data-[state=active]:bg-transparent border-none dark:data-[state=active]:border-transparent shadow-none data-[state=active]:shadow-none dark:data-[state=active]:shadow-none rounded-none text-white/60 dark:text-white/60 hover:text-white/85 dark:hover:text-white/85 data-[state=active]:text-[#FF9F2D] dark:data-[state=active]:text-[#FF9F2D] focus-visible:outline-none focus-visible:ring-0 focus-visible:border-transparent transition-colors after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[1.5px] after:bg-transparent data-[state=active]:after:bg-[#F7931A]'
@@ -38,7 +38,7 @@ export const WALLET_DIALOG =
 	'flex flex-col bg-card-gradient backdrop-blur-2xl border-[0.5px] border-white/10 text-white rounded-2xl shadow-2xl'
 
 export const WALLET_DIALOG_CLOSE =
-	'absolute top-4 right-4 w-6 h-6 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors cursor-pointer z-10'
+	'absolute top-4 right-4 w-6 h-6 shrink-0 aspect-square rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors cursor-pointer z-10'
 
 export const WALLET_SEGMENT_WRAP =
 	'inline-flex items-center rounded-lg bg-[#1A1616] border border-white/[0.07] p-0.5 gap-0.5'
