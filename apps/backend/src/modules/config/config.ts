@@ -2,8 +2,12 @@
 
 import path from 'node:path'
 import {createHmac, randomBytes} from 'node:crypto'
+import {fileURLToPath} from 'node:url'
 import fse from 'fs-extra'
 import {writeWithBackup} from './fs-helpers.js'
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+const NOTIFY_WALLET_SCRIPT = path.resolve(__dirname, '../../scripts/notify-wallet.js')
 
 import {BITCOIN_DIR, SETTINGS_JSON, UMBREL_BITCOIN_CONF, BITCOIN_CONF} from '../../lib/paths.js'
 import {restart} from '../bitcoind/bitcoind.js'
@@ -319,6 +323,8 @@ function generateConfLines(settings: SettingsSchema): string[] {
 	// append lines that we always want to be present
 	lines = appendRpcAllowIps(lines)
 	lines = appendZmqPubs(lines)
+	lines = lines.filter((l) => !l.startsWith('walletnotify='))
+	lines.push(`walletnotify=node ${NOTIFY_WALLET_SCRIPT} %w %s`)
 	lines = appendRpcAuth(lines)
 	lines = appendNetworkStanza(lines, settings)
 
