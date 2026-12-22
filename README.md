@@ -50,7 +50,7 @@ For development, create `data` writable by UID 1000, then run `docker compose up
 
 ### Management and network access
 
-Deploy the updated UI, backend and Compose package together. Set a unique `RPC_PASS` and assign `MANAGEMENT_PROXY_IP` to the authenticated proxy's fixed address. The backend accepts management requests from that proxy and loopback. The two read-only Umbrel widget endpoints remain accessible to other containers. Browser requests must use the same origin for writes and WebSockets. Clients must send `X-Roots-Request: 1` on writes, including the explicit RPC credential reveal request. The connection details endpoint returns only the RPC host and port.
+Deploy the updated UI, backend and Compose package together. Set a unique `RPC_PASS` and assign `MANAGEMENT_PROXY_IP` to the authenticated proxy's fixed address. The backend accepts management requests from that proxy and loopback. The Umbrel package selects the host gateway on umbrelOS 2 and the dedicated proxy container on older releases. The two read-only Umbrel widget endpoints remain accessible to other containers. Browser requests must use the same origin for writes and WebSockets. Clients must send `X-Roots-Request: 1` on writes, including the explicit RPC credential reveal request. The connection details endpoint returns only the RPC host and port.
 
 The package keeps port 8333 available to other apps. Host port 8333 maps to a separate listener on 38333 that runs only when incoming clearnet peers are enabled. The node mounts only the public onion hostnames from Tor, read-only. Before Tor starts, a one-shot service sets ownership of the Tor mount and its public hostname directories to UID 1000. It leaves hidden-service keys and their directories untouched.
 
