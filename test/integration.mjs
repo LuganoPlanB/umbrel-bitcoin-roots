@@ -87,7 +87,7 @@ derive_entropy() { printf '%s' "$1" | sha256sum | cut -d ' ' -f 1; }
 source umbrel/bitcoin-roots/exports.sh
 printf '%s' "$APP_BITCOIN_ROOTS_MANAGEMENT_PROXY_IP"
 `
-	env.APP_BITCOIN_ROOTS_MANAGEMENT_PROXY_IP = execFileSync('bash', ['-c', script], {
+	env.APP_BITCOIN_ROOTS_MANAGEMENT_PROXY_IP = execFileSync('/bin/bash', ['-c', script], {
 		encoding: 'utf8',
 		env: {
 			...env,
