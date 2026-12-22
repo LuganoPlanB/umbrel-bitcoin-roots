@@ -2,7 +2,20 @@ import type {FastifyInstance} from 'fastify'
 import {isIP} from 'node:net'
 
 function loopback(ip: string) {
-	return ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1'
+	const mappedPrefix = '::ffff:'
+	const ipv4 = ip.startsWith(mappedPrefix) ? ip.slice(mappedPrefix.length) : ip
+	return ip === '::1' || ipv4 === '127.0.0.1'
+}
+
+function matchesOrigin(origin: string, host: string | string[] | undefined) {
+	// Only accept a serialized browser origin. Never treat a path or userinfo as part of the authority.
+	const url = URL.parse(origin)
+	return (
+		url !== null &&
+		(url.protocol === 'https:' || url.protocol === 'http:') &&
+		url.origin === origin &&
+		url.host === host
+	)
 }
 
 export function registerAccess(app: FastifyInstance, proxy = process.env['MANAGEMENT_PROXY_IP']) {
@@ -26,7 +39,7 @@ export function registerAccess(app: FastifyInstance, proxy = process.env['MANAGE
 			if (!origin) return upgrade ? deny() : undefined
 			// A trusted reverse proxy may rewrite Host. Prefer its original host if supplied.
 			const host = (!local && headers['x-forwarded-host']) || headers.host
-			if (typeof host !== 'string' || (origin !== 'http://' + host && origin !== 'https://' + host)) return deny()
+			if (!matchesOrigin(origin, host)) return deny()
 		}
 	})
 }
