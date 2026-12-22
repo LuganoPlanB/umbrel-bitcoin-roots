@@ -48,6 +48,12 @@ The inherited `npm run typecheck` currently fails on existing UI alias/type erro
 
 For development, create `data` writable by UID 1000, then run `docker compose up --build`. To try the production image locally, run `docker compose -f docker-compose.prod.yml up`; its UI is at `http://127.0.0.1:3000`. Both local stacks use regtest and development credentials. The Umbrel package uses mainnet and per-install derived credentials.
 
+### Management and network access
+
+Deploy the updated UI, backend and Compose package together. Set a unique `RPC_PASS` and assign `MANAGEMENT_PROXY_IP` to the authenticated proxy's fixed address. The backend accepts management requests from that proxy and loopback. The two read-only Umbrel widget endpoints remain accessible to other containers. Browser requests must use the same origin for writes and WebSockets. Clients must send `X-Roots-Request: 1` on writes, including the explicit RPC credential reveal request. The connection details endpoint returns only the RPC host and port.
+
+The package keeps port 8333 available to other apps. Host port 8333 maps to a separate listener on 38333 that runs only when incoming clearnet peers are enabled. The node mounts only the public onion hostnames from Tor, read-only. Keep `data/tor` owned by UID 1000 on the host.
+
 ### Tor
 
 Tor runs as a separate, unprivileged service. Roots receives its SOCKS endpoint via `TOR_HOST`/`TOR_SOCKS_PORT`, and its authenticated control endpoint via `TOR_CONTROL_PORT`/`TOR_CONTROL_PASSWORD`. Neither Tor port is published to the host. The app waits for the local control listener before starting; Tor network bootstrap can take longer.
@@ -61,7 +67,7 @@ Outgoing onion peers are enabled by default alongside clearnet and I2P. To route
 - Pull requests and branch pushes run regression tests and native AMD64/ARM64 image builds with container smoke tests, without publishing.
 - Pushing a `v*` tag or manually dispatching **Publish tested images** runs the same checks before publishing architecture tags and a combined GHCR manifest. Only the manifest job writes the combined tag, avoiding a race between architecture builds. Its job summary contains the image digest.
 - Before store submission, make the GHCR package public and replace the draft app image in `umbrel/bitcoin-roots/docker-compose.yml` with the release tag **and multi-architecture manifest digest**. No digest is invented in the draft.
-- Copy the `bitcoin-roots` directory into a fork of [Umbrel's app repository](https://github.com/getumbrel/umbrel-apps), follow its current packaging/testing instructions, and test install, restart, update, storage movement, UI access and public Tor reachability on umbrelOS. Verify the proposed UI port `2105` and static addresses `10.21.120.8–10` against the store before submission. Add the real submitter and submission URL to the manifest when available.
+- Copy the `bitcoin-roots` directory into a fork of [Umbrel's app repository](https://github.com/getumbrel/umbrel-apps), follow its current packaging/testing instructions, and test install, restart, update, storage movement, UI access and public Tor reachability on umbrelOS. Verify the proposed UI port `2105` and static addresses `10.21.120.8–11` against the store before submission. Add the real submitter and submission URL to the manifest when available.
 
 The package publishes P2P `8333` and RPC `8332`, so stop another Bitcoin app using those ports before installing it. It has its own data directory and does not migrate an existing node. It does not yet declare `implements: bitcoin` or supply the canonical dependency exports for Lightning/Electrs; those integrations require a separately tested compatibility contract.
 

@@ -59,7 +59,11 @@ async function until(check) {
 try {
 	await chmod(directory, 0o755)
 	await mkdir(path.join(directory, 'data'), {mode: 0o777})
-	await chmod(path.join(directory, 'data'), 0o777)
+	for (const subdir of ['bitcoin', 'app', 'tor']) {
+		const dir = path.join(directory, 'data', subdir)
+		await mkdir(dir)
+		await chmod(dir, 0o777)
+	}
 	await cp('umbrel/bitcoin-roots/hooks', path.join(directory, 'hooks'), {recursive: true})
 	await writeFile(
 		override,
@@ -78,7 +82,10 @@ networks:
         - subnet: 10.21.0.0/16
 `,
 	)
+	await mkdir(path.join(directory, 'data', 'tor', 'public'))
 	compose('config', '--quiet')
+	// The CI runner can have a different UID. Only the isolated Tor fixture needs owner-only mode.
+	compose('run', '--rm', '--no-deps', '--user', '0:0', '--entrypoint', 'chown', 'tor', '-R', '1000:1000', '/data/tor')
 	compose('up', '-d', 'app')
 	await until(() => assert.equal(rpc('getblockchaininfo').chain, 'regtest'))
 	const network = rpc('getnetworkinfo')
@@ -115,13 +122,14 @@ await exchange(9051, 'AUTHENTICATE "' + process.env.TOR_CONTROL_PASSWORD + '"\\r
 		)
 	const first = await until(() => {
 		const result = details()
+		for (const endpoint of Object.values(result.rpc)) assert.deepEqual(Object.keys(endpoint).sort(), ['host', 'port'])
 		assert.match(result.p2p.tor.host, /^[a-z2-7]{56}\.onion$/)
 		assert.match(result.rpc.tor.host, /^[a-z2-7]{56}\.onion$/)
 		return result
 	})
 	// Use the real settings API to enable incoming Tor and proxy clearnet traffic.
 	node(`const r = await fetch('http://127.0.0.1:3000/api/config/settings', {
-  method: 'PATCH', headers: {'Content-Type': 'application/json'},
+  method: 'PATCH', headers: {'X-Roots-Request': '1', 'Content-Type': 'application/json'},
   body: JSON.stringify({listen: ['tor'], proxy: true})
 }); if (!r.ok) throw new Error('Settings HTTP ' + r.status);`)
 	await until(() => {

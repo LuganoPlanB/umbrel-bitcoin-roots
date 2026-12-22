@@ -2,6 +2,9 @@ version: '3.7'
 
 services:
   app_proxy:
+    networks:
+      default:
+        ipv4_address: 10.21.120.11
     environment:
       APP_HOST: ${APP_BITCOIN_ROOTS_NODE_IP}
       APP_PORT: 3000
@@ -12,18 +15,22 @@ services:
     restart: on-failure
     stop_grace_period: 15m30s
     ports:
-      - '8333:8333'
+      - '8333:38333'
       - '8332:8332'
     depends_on:
       tor:
         condition: service_healthy
     volumes:
-      - ${APP_DATA_DIR}/data:/data
+      - ${APP_DATA_DIR}/data/bitcoin:/data/bitcoin
+      - ${APP_DATA_DIR}/data/app:/data/app
+      - ${APP_DATA_DIR}/data/tor/public:/data/tor:ro
     environment:
       APPS_SUBNET: ${NETWORK_IP}/16
       BITCOIND_IP: ${APP_BITCOIN_ROOTS_NODE_IP}
       RPC_USER: ${APP_BITCOIN_ROOTS_RPC_USER}
       RPC_PASS: ${APP_BITCOIN_ROOTS_RPC_PASS}
+      MANAGEMENT_PROXY_IP: 10.21.120.11
+      P2P_INGRESS_PORT: 38333
       P2P_PORT: 8333
       RPC_PORT: 8332
       TOR_PORT: 8334
@@ -45,11 +52,12 @@ services:
     restart: on-failure
     entrypoint: ['bash', '/scripts/tor-entrypoint.sh']
     environment:
+      EXPORT_ONION_HOSTNAMES: '1'
       TOR_CONTROL_PASSWORD: ${APP_BITCOIN_ROOTS_TOR_PASSWORD}
       BITCOIND_IP: ${APP_BITCOIN_ROOTS_NODE_IP}
     volumes:
       - ${APP_DATA_DIR}/hooks/tor-entrypoint.sh:/scripts/tor-entrypoint.sh:ro
-      - ${APP_DATA_DIR}/data:/data
+      - ${APP_DATA_DIR}/data/tor:/data/tor
     healthcheck:
       test: ['CMD-SHELL', 'bash -c "echo > /dev/tcp/127.0.0.1/9051"']
       interval: 5s

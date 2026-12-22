@@ -23,4 +23,19 @@ HiddenServicePort 8333 $BITCOIND_IP:8334
 HiddenServiceDir /data/tor/rpc
 HiddenServicePort 8332 $BITCOIND_IP:8332
 EOF
+# Only this subtree is mounted read-only by the app. Keep identity keys private to Tor.
+if [[ "${EXPORT_ONION_HOSTNAMES:-}" == 1 ]]; then
+	mkdir -p /data/tor/public/{p2p,rpc}
+	(
+		for kind in p2p rpc; do
+			source_file="/data/tor/$kind/hostname"
+			destination="/data/tor/public/$kind/hostname"
+			while [[ ! -s "$source_file" ]]; do sleep 1; done
+			read -r hostname < "$source_file"
+			[[ "$hostname" =~ ^[a-z2-7]{56}\.onion$ ]] || exit 1
+			printf '%s\n' "$hostname" > "$destination.tmp"
+			mv "$destination.tmp" "$destination"
+		done
+	) &
+fi
 exec tor -f /tmp/roots-torrc

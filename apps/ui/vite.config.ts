@@ -12,7 +12,7 @@ export default defineConfig({
 			// any request starting with /api → http://localhost:3000
 			'/api': {
 				target: process.env['VITE_API_BASE'] || 'http://localhost:3000',
-				changeOrigin: true,
+				changeOrigin: false,
 				ws: true,
 				rewrite: (path) => path, // keep /api/whatever as-is
 			},

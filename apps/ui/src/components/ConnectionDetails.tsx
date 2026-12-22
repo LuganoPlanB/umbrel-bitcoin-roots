@@ -1,3 +1,5 @@
+import {toast} from 'sonner'
+import {api} from '@/lib/api'
 import {useState} from 'react'
 import QrSvg from '@wojtekmaj/react-qr-svg'
 import copy from 'copy-to-clipboard'
@@ -28,18 +30,15 @@ import type {ConnectionDetails as ConnectionDetailsType} from '#types'
 import {useConnectionDetails} from '@/hooks/useConnectionDetails'
 
 export default function ConnectionDetails() {
-	const {data} = useConnectionDetails()
+	const [open, setOpen] = useState(false)
+	const {data} = useConnectionDetails(open)
 
 	const [tab, setTab] = useState<'p2p' | 'rpc' | 'electrum'>('electrum')
 	const [net, setNet] = useState<'tor' | 'local'>('tor')
 
-	// get specific details based on the tab and network
-	// gracefully handle no data
-	const details = data?.[tab === 'electrum' ? 'rpc' : tab]?.[net] ?? {}
-	const conn = details as Partial<ConnectionDetailsType['rpc']['tor']>
-
+	const peer = data?.p2p[net]
 	return (
-		<Dialog>
+		<Dialog open={open} onOpenChange={setOpen}>
 			<DialogTrigger asChild>
 				<Button className='cursor-pointer rounded-full bg-button-gradient backdrop-blur-xl'>
 					<GradientBorderFromTop />
@@ -132,34 +131,24 @@ export default function ConnectionDetails() {
 
 							{/* RPC tab */}
 							<TabsContent value='rpc' className='mt-0 min-h-[360px]'>
-								<div className='flex flex-col sm:flex-row gap-4'>
-									<ConnectionTypeAndQrCard net={net} setNet={setNet} conn={conn} />
-									{net === 'local' && (
-										<div className='sm:hidden'>
-											<LocalRPCAlert net={net} />
-										</div>
-									)}
-									<div className='divide-y divide-white/6 overflow-hidden rounded-xl w-full h-fit bg-gradient-to-b from-[#1C1C1C] to-[#0D0D0D]'>
-										<Field label='Username' value={conn.username} />
-										<Field label='Password' value={conn.password} />
-										<Field label='Host' value={conn.host} />
-										<Field label='Port' value={conn.port?.toString()} />
-									</div>
-								</div>
-								{net === 'local' && (
-									<div className='hidden sm:block mt-4'>
-										<LocalRPCAlert net={net} />
-									</div>
-								)}
+								{open && tab === 'rpc' && <RpcPanel key={net} net={net} setNet={setNet} conn={data?.rpc[net]} />}
 							</TabsContent>
 
 							{/* P2P tab */}
 							<TabsContent value='p2p' className='mt-0 min-h-[360px]'>
 								<div className='flex flex-col sm:flex-row gap-4'>
-									<ConnectionTypeAndQrCard net={net} setNet={setNet} conn={conn} />
-									<div className='divide-y divide-white/6 overflow-hidden rounded-xl w-full h-fit bg-gradient-to-b from-[#1C1C1C] to-[#0D0D0D]'>
-										<Field label='Host' value={conn.host} />
-										<Field label='Port' value={conn.port?.toString()} />
+									<ConnectionTypeAndQrCard net={net} setNet={setNet} uri={peer?.enabled ? peer.uri : undefined} />
+									<div className='divide-y divide-white/[0.06] overflow-hidden rounded-xl border border-white/[0.06] w-full h-fit bg-gradient-to-b from-[#241F1F] to-[#1A1616]'>
+										{peer?.enabled ? (
+											<>
+												<Field label='Host' value={peer.host} />
+												<Field label='Port' value={peer.port} />
+											</>
+										) : (
+											<p className='p-4 text-sm'>
+												Enable incoming {net === 'tor' ? 'Tor' : 'clearnet'} peers in Settings to use this connection.
+											</p>
+										)}
 									</div>
 								</div>
 							</TabsContent>
@@ -168,6 +157,73 @@ export default function ConnectionDetails() {
 				</Tabs>
 			</DialogContent>
 		</Dialog>
+	)
+}
+
+// This component unmounts on close, tab change or network change. Never put secrets in React Query.
+function RpcPanel({
+	net,
+	setNet,
+	conn,
+}: {
+	net: 'local' | 'tor'
+	setNet: (v: 'local' | 'tor') => void
+	conn?: ConnectionDetailsType['rpc']['local']
+}) {
+	const [credentials, setCredentials] = useState<{username: string; password: string}>()
+	const [loading, setLoading] = useState(false)
+	const uri =
+		credentials && conn
+			? 'btcrpc://' +
+				encodeURIComponent(credentials.username) +
+				':' +
+				encodeURIComponent(credentials.password) +
+				'@' +
+				conn.host +
+				':' +
+				conn.port +
+				'?label=Umbrel%20Bitcoin%20Node'
+			: undefined
+	async function toggle() {
+		if (credentials) return setCredentials(undefined)
+		setLoading(true)
+		try {
+			setCredentials(await api<{username: string; password: string}>('/connect/rpc-credentials', {method: 'POST'}))
+		} catch {
+			toast.error('Could not retrieve RPC credentials.')
+		} finally {
+			setLoading(false)
+		}
+	}
+	return (
+		<>
+			<div className='flex flex-col sm:flex-row gap-4'>
+				<ConnectionTypeAndQrCard net={net} setNet={setNet} uri={uri} />
+				{net === 'local' && (
+					<div className='sm:hidden'>
+						<LocalRPCAlert net={net} />
+					</div>
+				)}
+				<div className='divide-y divide-white/[0.06] overflow-hidden rounded-xl border border-white/[0.06] w-full h-fit bg-gradient-to-b from-[#241F1F] to-[#1A1616]'>
+					<Button className='m-3' type='button' disabled={loading || !conn} onClick={toggle}>
+						{credentials ? 'Hide RPC credentials' : loading ? 'Loading…' : 'Reveal RPC credentials'}
+					</Button>
+					{credentials && (
+						<>
+							<Field label='Username' value={credentials.username} />
+							<Field label='Password' value={credentials.password} />
+						</>
+					)}
+					<Field label='Host' value={conn?.host} />
+					<Field label='Port' value={conn?.port?.toString()} />
+				</div>
+			</div>
+			{net === 'local' && (
+				<div className='hidden sm:block mt-4'>
+					<LocalRPCAlert net={net} />
+				</div>
+			)}
+		</>
 	)
 }
 
@@ -271,11 +327,11 @@ function QR({value}: {value?: string}) {
 function ConnectionTypeAndQrCard({
 	net,
 	setNet,
-	conn,
+	uri,
 }: {
 	net: string
 	setNet: (v: 'tor' | 'local') => void
-	conn: ConnectionDetailsType['rpc']['tor']
+	uri?: string
 }) {
 	return (
 		<div className='bg-gradient-to-b from-[#1C1C1C] to-[#0D0D0D] p-5 rounded-xl'>
@@ -317,7 +373,7 @@ function ConnectionTypeAndQrCard({
 					</TabsTrigger>
 				</TabsList>
 			</Tabs>
-			<QR value={conn.uri} />
+			{uri && <QR value={uri} />}
 		</div>
 	)
 }

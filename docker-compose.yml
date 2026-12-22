@@ -61,6 +61,7 @@ services:
       # BITCOIN_BIN: bitcoin-wrapper-binary-path-override
 
       # BITCOIND CONF FILE SETTINGS
+      MANAGEMENT_PROXY_IP: 10.21.21.9
       APPS_SUBNET: '10.21.0.0/16' # used for rpcallowip
       P2P_PORT: 8333 # port, bind (also used for connect details)
       P2P_WHITEBIND_PORT: 8335 # Additional inbound P2P listener granting whitelisted permissions (whitebind) to this port; for trusted internal apps only; do not publish externally
@@ -115,7 +116,9 @@ services:
       - '127.0.0.1:5173:5173' # localhost:5173 for ui
     environment:
       VITE_API_BASE: http://backend:3000
-    networks: [devnet]
+    networks:
+      devnet:
+        ipv4_address: 10.21.21.9
 
   tor:
     image: ghcr.io/getumbrel/tor:0.4.9.11@sha256:e382b8629c0dfef6ceb396b062622d4e4e955b19d6f16b883fd2c0723ad5671a

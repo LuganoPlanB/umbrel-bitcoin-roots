@@ -1,12 +1,12 @@
-const url = `http://${process.env['BITCOIND_IP'] || '127.0.0.1'}:${process.env['RPC_PORT'] || '8332'}/`
-const auth = `Basic ${Buffer.from(
-	`${process.env['RPC_USER'] || 'umbrel'}:${process.env['RPC_PASS'] || 'moneyprintergobrrr'}`,
-).toString('base64')}`
+import {rpcCredentials} from './credentials.js'
 
+const url = `http://${process.env['BITCOIND_IP'] || '127.0.0.1'}:${process.env['RPC_PORT'] || '8332'}/`
 let nextId = 0
 
 export const rpcClient = {
 	async command<T = unknown>(method: string, ...params: unknown[]): Promise<T> {
+		const {username, password} = rpcCredentials()
+		const auth = 'Basic ' + Buffer.from(username + ':' + password).toString('base64')
 		const res = await fetch(url, {
 			method: 'POST',
 			headers: {'Content-Type': 'application/json', Authorization: auth},

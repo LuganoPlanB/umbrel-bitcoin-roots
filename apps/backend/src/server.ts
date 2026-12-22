@@ -8,10 +8,15 @@ import helmet from '@fastify/helmet'
 import {bootBitcoind, bitcoind} from './modules/bitcoind/bitcoind.js'
 import {ensureDirs} from './lib/paths.js'
 import routes from './routes.js'
+import {registerAccess} from './lib/access.js'
+import {rpcCredentials} from './modules/bitcoind/credentials.js'
+import {rpcSubnet} from './modules/config/config.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 // Ensure that the required data directories exist before we start
+rpcCredentials()
+rpcSubnet()
 await ensureDirs()
 
 // Start bitcoind without blocking server start
@@ -34,9 +39,8 @@ await app.register(helmet, {
 	},
 })
 
-// No connection cap: these receive-only streams serve a single-user app behind Umbrel's trust boundary.
-// Revisit if the backend becomes directly exposed or multi-tenant.
-await app.register(fastifyWs)
+registerAccess(app)
+await app.register(fastifyWs, {options: {maxPayload: 1024}})
 
 // Detect dead WebSocket connections. Without this, a client whose network
 // drops silently (no close frame) leaves a phantom connection that leaks
@@ -52,7 +56,7 @@ app.websocketServer.on('connection', (ws) => {
 
 setInterval(() => {
 	for (const ws of app.websocketServer.clients) {
-		if (!aliveClients.has(ws)) {
+		if (!aliveClients.has(ws) || ws.bufferedAmount > 1024 * 1024) {
 			ws.terminate()
 			continue
 		}

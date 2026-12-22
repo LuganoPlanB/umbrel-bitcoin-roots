@@ -1,3 +1,4 @@
+import {rpcCredentials} from '../bitcoind/credentials.js'
 import type {ConnectionDetails} from '#types'
 import {readFile} from 'node:fs/promises'
 
@@ -16,49 +17,37 @@ async function onionHost(kind: 'P2P' | 'RPC'): Promise<string> {
 	return process.env[`${kind}_HIDDEN_SERVICE`] ?? 'notyetset.onion'
 }
 
-export async function getConnectionDetails(): Promise<ConnectionDetails> {
+export async function getConnectionDetails(incoming: readonly string[] = []): Promise<ConnectionDetails> {
+	const localHost = process.env['DEVICE_DOMAIN_NAME'] ?? '127.0.0.1'
+
 	// P2P
 	const p2pPort = process.env['P2P_PORT'] ?? '8333'
 	const p2pTorHost = await onionHost('P2P')
-	const p2pLocalHost = process.env['DEVICE_DOMAIN_NAME'] ?? '127.0.0.1'
 
 	// RPC
-	const label = 'Umbrel Bitcoin Node'
 	const rpcPort = process.env['RPC_PORT'] ?? '8332'
-	const rpcUser = process.env['RPC_USER'] ?? 'umbrel'
-	const rpcPassword = process.env['RPC_PASS'] ?? 'moneyprintergobrrr'
 	const rpcTorHost = await onionHost('RPC')
-	const rpcLocalHost = process.env['DEVICE_DOMAIN_NAME'] ?? '127.0.0.1'
 
 	return {
 		p2p: {
 			tor: {
+				enabled: incoming.includes('tor'),
 				host: p2pTorHost,
 				port: p2pPort,
 				uri: `${p2pTorHost}:${p2pPort}`,
 			},
 			local: {
-				host: p2pLocalHost,
+				enabled: incoming.includes('clearnet'),
+				host: localHost,
 				port: p2pPort,
-				uri: `${p2pLocalHost}:${p2pPort}`,
+				uri: `${localHost}:${p2pPort}`,
 			},
 		},
 
-		rpc: {
-			tor: {
-				host: rpcTorHost,
-				port: rpcPort,
-				username: rpcUser,
-				password: rpcPassword,
-				uri: `btcrpc://${rpcUser}:${rpcPassword}@${rpcTorHost}:${rpcPort}?label=${encodeURIComponent(label)}`,
-			},
-			local: {
-				host: rpcLocalHost,
-				port: rpcPort,
-				username: rpcUser,
-				password: rpcPassword,
-				uri: `btcrpc://${rpcUser}:${rpcPassword}@${rpcLocalHost}:${rpcPort}?label=${encodeURIComponent(label)}`,
-			},
-		},
+		rpc: {tor: {host: rpcTorHost, port: rpcPort}, local: {host: localHost, port: rpcPort}},
 	}
+}
+
+export function getRpcCredentials() {
+	return rpcCredentials()
 }

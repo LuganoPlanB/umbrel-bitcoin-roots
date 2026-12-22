@@ -1,3 +1,5 @@
+import {isIPv4} from 'node:net'
+import {rpcCredentials} from '../bitcoind/credentials.js'
 // TODO: break out some config-helpers into a separate file
 
 import path from 'node:path'
@@ -92,7 +94,11 @@ function applyDerivedSettings(settings: SettingsSchema): SettingsSchema {
 
 // Load from disk -> merge defaults -> validate. */
 async function loadAndValidateSettings(): Promise<SettingsSchema> {
-	const partial = (await fse.readJson(SETTINGS_JSON).catch(() => ({}))) as Partial<SettingsSchema> & {version?: string}
+	const partial = await fse.readJson(SETTINGS_JSON).catch(async (error: NodeJS.ErrnoException) => {
+		if (error.code === 'ENOENT' && !(await fse.pathExists(SETTINGS_JSON + '.bak'))) return {}
+		throw new Error('Cannot read settings.json. Check the file and its backup before restarting.', {cause: error})
+	})
+	if (!partial || typeof partial !== 'object' || Array.isArray(partial)) throw new Error('Invalid settings.json object')
 
 	// If we're in dev and no settings.json exists yet (e.g., first run), use the DEFAULT_CHAIN override if set (allows us to start in regtest)
 	if (!('chain' in partial) && process.env['DEFAULT_CHAIN']) {
@@ -138,7 +144,7 @@ function generateBaseConfLines(settings: SettingsSchema): string[] {
 				const nets = value as string[]
 				const flag = (enabled: boolean) => (enabled ? 1 : 0)
 				// We always set listen=1 no matter what so that internal apps like Electrs can connect
-				// A user would not accept incoming clearnet connections unless they explicitely port forward from their router
+				// External listener selection happens in appendNetworkStanza.
 				lines.push('listen=1')
 				lines.push(`listenonion=${flag(nets.includes('tor'))}`)
 				lines.push(`i2pacceptincoming=${flag(nets.includes('i2p'))}`)
@@ -245,8 +251,7 @@ function handleFeeRateConversion(lines: string[], settings: SettingsSchema): str
 // HANDLERS FOR LINES WE ALWAYS ADD TO umbrel-bitcoin.conf
 
 function appendRpcAuth(lines: string[]): string[] {
-	const rpcUser = process.env['RPC_USER'] || 'umbrel'
-	const rpcPass = process.env['RPC_PASS'] || 'moneyprintergobrrr'
+	const {username: rpcUser, password: rpcPass} = rpcCredentials()
 
 	// Generate 16-byte random salt and convert to hex
 	const salt = randomBytes(16).toString('hex')
@@ -261,10 +266,24 @@ function appendRpcAuth(lines: string[]): string[] {
 	return lines
 }
 
+export function rpcSubnet(): string | undefined {
+	const subnet = process.env['APPS_SUBNET']?.trim()
+	if (!subnet) return undefined
+	const [ip, bits, ...extra] = subnet.split('/')
+	if (extra.length || !isIPv4(ip) || !/^(?:[89]|[12][0-9]|3[0-2])$/.test(bits)) throw new Error('Invalid APPS_SUBNET')
+	const [a, b] = ip.split('.').map(Number)
+	const prefix = Number(bits)
+	const privateNetwork =
+		a === 10 || (a === 172 && b >= 16 && b <= 31 && prefix >= 12) || (a === 192 && b === 168 && prefix >= 16)
+	const address = ip.split('.').reduce((n, octet) => n * 256 + Number(octet), 0)
+	if (!privateNetwork || address % 2 ** (32 - prefix) !== 0)
+		throw new Error('Expected a private network address for APPS_SUBNET')
+	return subnet
+}
+
 function appendRpcAllowIps(lines: string[]): string[] {
-	if (process.env['APPS_SUBNET']) {
-		lines.push(`rpcallowip=${process.env['APPS_SUBNET']}`)
-	}
+	const subnet = rpcSubnet()
+	if (subnet) lines.push('rpcallowip=' + subnet)
 	lines.push('rpcallowip=127.0.0.1')
 	return lines
 }
@@ -289,12 +308,17 @@ function appendNetworkStanza(lines: string[], settings: SettingsSchema): string[
 	const p2pPort = process.env['P2P_PORT'] || '8333'
 	const whitebindPort = process.env['P2P_WHITEBIND_PORT']
 	lines.push(`port=${p2pPort}`)
-	lines.push(`bind=0.0.0.0:${p2pPort}`)
+	// Umbrel peers use the provider port. Only the separate ingress port is published on the host.
+	const ingress = process.env['P2P_INGRESS_PORT']
+	if (ingress) lines.push('bind=' + process.env['BITCOIND_IP'] + ':' + p2pPort)
+	if (settings['listen'].includes('clearnet')) lines.push('bind=0.0.0.0:' + (ingress || p2pPort))
+	else if (!ingress && !whitebindPort) lines.push('bind=127.0.0.1:' + p2pPort)
 	if (whitebindPort) {
 		// Additional inbound P2P listener granting whitelisted permissions (whitebind). Intended for trusted internal apps; We do not publish externally.
 		lines.push(`whitebind=0.0.0.0:${whitebindPort}`)
 	}
-	lines.push(`bind=${process.env['BITCOIND_IP']}:${process.env['TOR_PORT'] || '8334'}=onion`)
+	if (settings['listen'].includes('tor'))
+		lines.push(`bind=${process.env['BITCOIND_IP']}:${process.env['TOR_PORT'] || '8334'}=onion`)
 
 	// rpc binds
 	lines.push(`rpcport=${process.env['RPC_PORT'] || '8332'}`)
@@ -338,7 +362,7 @@ async function writeUmbrelConf(settings: SettingsSchema): Promise<void> {
 async function ensureIncludeLine() {
 	await fse.ensureFile(BITCOIN_CONF)
 
-	let contents = await fse.readFile(BITCOIN_CONF, 'utf8').catch(() => '')
+	let contents = await fse.readFile(BITCOIN_CONF, 'utf8')
 
 	// return early if the banner is already present
 	if (!contents.startsWith(BITCOIN_CONF_BANNER)) {
@@ -363,10 +387,13 @@ async function ensureIncludeLine() {
 
 // Called at server startup (before launching bitcoind):
 export async function ensureConfig(): Promise<SettingsSchema> {
+	rpcCredentials()
+	rpcSubnet()
 	await fse.ensureDir(BITCOIN_DIR)
 
 	// Migrate legacy app's bitcoin-config.json to this app's settings.json if it exists
-	await migrateLegacyConfig()
+	if (!(await fse.pathExists(SETTINGS_JSON)) && !(await fse.pathExists(SETTINGS_JSON + '.bak')))
+		await migrateLegacyConfig()
 
 	// Write out settings.json
 	const settings = applyDerivedSettings(await loadAndValidateSettings())

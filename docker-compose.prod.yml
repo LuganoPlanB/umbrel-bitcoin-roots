@@ -32,6 +32,7 @@ services:
       # BITCOIN_BIN: bitcoin-wrapper-binary-path-override
 
       # BITCOIND CONF FILE SETTINGS
+      MANAGEMENT_PROXY_IP: 10.21.0.1
       APPS_SUBNET: '10.21.0.0/16' # used for rpcallowip
       P2P_PORT: 8333 # port, bind (also used for connect details)
       P2P_WHITEBIND_PORT: 8335 # Additional inbound P2P listener granting whitelisted permissions (whitebind) to this port; for trusted internal apps only; do not publish externally
