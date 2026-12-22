@@ -62,6 +62,16 @@ function fixture(script) {
 		{timeout: 60_000},
 	)
 }
+async function cleanupFixture() {
+	try {
+		await rm(directory, {recursive: true, force: true})
+	} catch (error) {
+		if (!['EACCES', 'EPERM', 'ENOTEMPTY'].includes(error.code)) throw error
+		// A non-1000 runner cannot traverse Tor's private directories.
+		fixture('rm -rf /fixture/tor /fixture/app /fixture/bitcoin')
+		await rm(directory, {recursive: true, force: true})
+	}
+}
 const node = (code) => compose('exec', '-T', 'app', 'node', '--input-type=module', '-e', code)
 // The Umbrel package keeps RPC on 8332 even when the test selects regtest.
 const rpc = (method) =>
@@ -200,13 +210,6 @@ assert.ok(conf.includes('listenonion=1'));`)
 	try {
 		compose('down', '--volumes', '--remove-orphans', '--timeout', '30')
 	} finally {
-		try {
-			await rm(directory, {recursive: true, force: true})
-		} catch (error) {
-			if (!['EACCES', 'EPERM', 'ENOTEMPTY'].includes(error.code)) throw error
-			// A non-1000 runner cannot traverse Tor's private directories.
-			fixture('rm -rf /fixture/tor /fixture/app /fixture/bitcoin')
-			await rm(directory, {recursive: true, force: true})
-		}
+		await cleanupFixture().catch((error) => console.warn('Could not remove temporary test data', error.message))
 	}
 }
