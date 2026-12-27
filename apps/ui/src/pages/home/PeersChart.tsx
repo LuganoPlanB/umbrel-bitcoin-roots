@@ -31,7 +31,8 @@ const renderActiveSlice: PieProps['activeShape'] = (props: any) => {
 }
 
 export default function PeersChart() {
-	const {data} = usePeerCount()
+	const {data: counts, isError, isPaused} = usePeerCount()
+	const data = isError || isPaused || !counts?.byNetwork ? undefined : counts
 
 	// Active slice when hovering over the chart
 	const [activeIndex, setActiveIndex] = useState<number | null>(null)
@@ -113,7 +114,7 @@ export default function PeersChart() {
 												dominantBaseline='middle'
 												className='font-outfit fill-white text-[16px] font-[400]'
 											>
-												{centerValue.toLocaleString()}
+												{data ? centerValue.toLocaleString() : '—'}
 											</text>
 											{centerLabel && (
 												<text
@@ -123,7 +124,7 @@ export default function PeersChart() {
 													dominantBaseline='middle'
 													className='font-outfit fill-white text-[10px] font-[400] opacity-80'
 												>
-													{centerLabel}
+													{data ? centerLabel : 'Unknown'}
 												</text>
 											)}
 										</g>
@@ -137,12 +138,12 @@ export default function PeersChart() {
 				{/* Default Legend is too cumbersome to customize, so we're using a custom legend */}
 				{/* TODO: go through and clean this tailwind */}
 				<ul className='flex flex-col items-center gap-2 text-[12px]'>
-					{chartData.map((data, index) => {
-						const config = chartConfig[data.network as keyof typeof chartConfig]
+					{chartData.map((entry, index) => {
+						const config = chartConfig[entry.network as keyof typeof chartConfig]
 						const hovered = index === activeIndex
 						return (
 							<li
-								key={data.network}
+								key={entry.network}
 								onMouseEnter={() => setActiveIndex(index)}
 								onMouseLeave={() => setActiveIndex(null)}
 								className='flex w-full max-w-[10rem] justify-between items-center gap-4 cursor-pointer select-none'
@@ -152,7 +153,7 @@ export default function PeersChart() {
 									<span className='h-3 w-3 rounded-sm border border-white/20' style={{background: config.color}} />
 									<span className='capitalize text-white/60'>{config.label}</span>
 								</span>
-								<span className='text-white/40'>{data.total}</span>
+								<span className='text-white/40'>{data ? entry.total : '—'}</span>
 							</li>
 						)
 					})}
