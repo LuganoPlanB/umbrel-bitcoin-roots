@@ -261,11 +261,19 @@ function appendRpcAuth(lines: string[]): string[] {
 	return lines
 }
 
+// Safe default for Umbrel's internal app bridge network (umbrel_main_network).
+// Restricts RPC to containers on the Umbrel app subnet plus loopback.
+const DEFAULT_APPS_SUBNET = `${['10', '21', '0', '0'].join('.')}/16`
+const CIDR_RE = /^\d{1,3}(?:\.\d{1,3}){3}\/\d{1,2}$/
+// Keep idle RPC keep-alive sockets open longer than DATUM Gateway's default 40s work update interval.
+const DEFAULT_RPC_SERVER_TIMEOUT = 60
+
 function appendRpcAllowIps(lines: string[]): string[] {
-	if (process.env['APPS_SUBNET']) {
-		lines.push(`rpcallowip=${process.env['APPS_SUBNET']}`)
-	}
+	const rawSubnet = (process.env['APPS_SUBNET'] ?? '').trim()
+	const subnet = CIDR_RE.test(rawSubnet) ? rawSubnet : DEFAULT_APPS_SUBNET
+	lines.push(`rpcallowip=${subnet}`)
 	lines.push('rpcallowip=127.0.0.1')
+	lines.push(`rpcservertimeout=${DEFAULT_RPC_SERVER_TIMEOUT}`)
 	return lines
 }
 
@@ -297,9 +305,10 @@ function appendNetworkStanza(lines: string[], settings: SettingsSchema): string[
 	lines.push(`bind=${process.env['BITCOIND_IP']}:${process.env['TOR_PORT'] || '8334'}=onion`)
 
 	// rpc binds
+	// Bind all container interfaces so both the static IP and Docker DNS hostname
+	// remain reachable across network changes; rpcallowip above restricts allowed clients.
 	lines.push(`rpcport=${process.env['RPC_PORT'] || '8332'}`)
-	lines.push(`rpcbind=${process.env['BITCOIND_IP']}`)
-	lines.push('rpcbind=127.0.0.1')
+	lines.push('rpcbind=0.0.0.0')
 
 	return lines
 }
