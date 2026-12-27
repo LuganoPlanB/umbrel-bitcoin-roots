@@ -1,5 +1,5 @@
 import {useEffect, useMemo, useState} from 'react'
-import {Eye, EyeOff, Layers, LogOut, Plus, QrCode, RefreshCw, X as XIcon} from 'lucide-react'
+import {Clock, Eye, EyeOff, Layers, LogOut, Plus, QrCode, RefreshCw, X as XIcon} from 'lucide-react'
 import {toast} from 'sonner'
 
 import {Card, CardContent} from '@/components/ui/card'
@@ -165,25 +165,15 @@ export default function WalletPage() {
 
 	return (
 		<div className='flex flex-col gap-5 pb-24'>
-			{/* Hero Watch-Only Balance Card — flat surface with subtle warm Bitcoin Roots glow */}
 			<Card className={WALLET_CARD}>
-				<div
-					aria-hidden
-					className='pointer-events-none absolute inset-0 rounded-3xl'
-					style={{
-						backgroundImage:
-							'radial-gradient(ellipse at 12% 100%, rgba(247, 147, 26, 0.08) 0%, rgba(247, 147, 26, 0) 58%)',
-					}}
-				/>
-				<GradientBorderTopBottom depth='7%' />
-				<CardContent className='relative p-5 sm:p-6 flex flex-col gap-4'>
-					{/* Top row: Wallet switcher + watch-only status + clean icon toolbar */}
-					<div className='flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-white/[0.06]'>
-						<div className='flex flex-wrap items-center gap-3 min-w-0'>
+				<GradientBorderFromTop />
+				<CardContent className='relative px-4 py-4 sm:px-6 sm:pt-5 sm:pb-6 flex flex-col gap-3 sm:gap-5'>
+					<div className='flex flex-wrap items-center justify-between gap-3 pb-3 sm:pb-4 border-b border-white/[0.07]'>
+						<div className='flex flex-wrap items-center gap-2 sm:gap-3 min-w-0 max-w-full'>
 							{wallets.length > 1 ? (
 								<Select value={currentWallet.name} onValueChange={setSelectedWallet}>
 									<SelectTrigger
-										className={`${WALLET_SELECT_TRIGGER} h-8 data-[size=default]:h-8 rounded-full min-w-[152px] px-3.5 text-[13px] font-[500]`}
+										className={`${WALLET_SELECT_TRIGGER} h-8 data-[size=default]:h-8 rounded-full min-w-[152px] max-w-full px-3.5 text-[13px] font-[500]`}
 									>
 										<SelectValue />
 									</SelectTrigger>
@@ -200,24 +190,21 @@ export default function WalletPage() {
 									</SelectContent>
 								</Select>
 							) : (
-								<h1 className='font-outfit text-[20px] font-[400] text-white tracking-tight truncate'>
-									{currentWallet.name}
-								</h1>
+								<h1 className='font-outfit text-[20px] font-[400] text-white truncate'>{currentWallet.name}</h1>
 							)}
 
-							<div className='inline-flex items-center gap-1.5 text-[12px] text-white/55'>
-								<span className='w-1.5 h-1.5 shrink-0 aspect-square rounded-full bg-[#3DD68C] shadow-[0_0_6px_rgba(61,214,140,0.55)]' />
-								<span className='text-[#3DD68C] font-[500]'>Watch-only</span>
-								<span className='text-white/25'>·</span>
+							<div className='inline-flex items-center gap-2 text-xs sm:text-[13px] text-white/60'>
+								<span>Watch-only</span>
+								<span aria-hidden>·</span>
 								<span>{SCRIPT_LABELS[currentWallet.scriptType] ?? 'Descriptor'}</span>
 							</div>
 						</div>
 
-						<div className='flex items-center gap-1.5'>
+						<div className='flex w-full sm:w-auto items-center gap-2 [&_button]:h-[34px] sm:[&_button]:h-8 [&_button[aria-label]]:w-[34px] sm:[&_button[aria-label]]:w-8'>
 							<Button
 								type='button'
 								onClick={() => setImportModalOpen(true)}
-								className={`${WALLET_BTN_SECONDARY} h-8 px-3 text-[12px]`}
+								className={`${WALLET_BTN_SECONDARY} mr-auto sm:mr-0 px-3 text-xs`}
 							>
 								<Plus className='size-3.5' />
 								Import
@@ -293,42 +280,57 @@ export default function WalletPage() {
 						</div>
 					</div>
 
-					{/* Balance & primary actions directly on the card surface */}
-					<div className='flex flex-col sm:flex-row sm:items-end justify-between gap-4 pt-1'>
+					<div className='flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
 						<button
 							type='button'
 							onClick={toggleUnit}
 							title='Click to switch between BTC and sats'
-							className='text-left cursor-pointer group'
+							className='min-w-0 cursor-pointer text-left tabular-nums'
 						>
-							<div className='text-[12px] text-white/45 mb-1.5'>Confirmed Balance</div>
-							<div className='font-outfit text-[28px] sm:text-[32px] font-[500] leading-none tracking-tight tabular-nums flex items-baseline gap-2'>
-								<span className='bg-text-gradient bg-clip-text text-transparent'>{balanceNum}</span>
-								<span className='text-[14px] sm:text-[15px] font-[400] text-white/45'>{balanceSuffix}</span>
+							<div className='font-outfit text-[14px] font-[400] text-white/60 mb-1.5'>Confirmed balance</div>
+							<div className='flex flex-wrap items-baseline gap-x-2 leading-none'>
+								<span className='font-outfit text-[28px] sm:text-[32px] font-[500] bg-text-gradient bg-clip-text text-transparent [overflow-wrap:anywhere]'>
+									{balanceNum}
+								</span>
+								<span className='font-outfit text-[14px] font-[300] text-white/60'>{balanceSuffix}</span>
 							</div>
-							<div className='text-[12px] text-white/50 mt-2 tabular-nums flex flex-wrap items-center gap-2'>
-								<span className='font-mono'>{secondaryBalance}</span>
-								<span className='text-white/25'>·</span>
-								<span>{currentWallet.utxoCount} UTXOs</span>
-								<span className='text-white/25'>·</span>
-								<span>{currentWallet.txCount} txs</span>
-								{currentWallet.unconfirmedBalanceBtc !== 0 && (
-									<>
-										<span className='text-white/25'>·</span>
-										<span className='text-[#FF9F2D]'>
-											Pending {splitBalance(currentWallet.unconfirmedBalanceBtc, unit, privacyBlur).num} {balanceSuffix}
-										</span>
-									</>
-								)}
+							<div className='mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-white/60'>
+								<span>{secondaryBalance}</span>
+								<span aria-hidden className='text-white/30'>
+									·
+								</span>
+								<span>
+									{currentWallet.utxoCount} {currentWallet.utxoCount === 1 ? 'UTXO' : 'UTXOs'}
+								</span>
+								<span aria-hidden className='text-white/30'>
+									·
+								</span>
+								<span>
+									{currentWallet.txCount} {currentWallet.txCount === 1 ? 'tx' : 'txs'}
+								</span>
 							</div>
+							{currentWallet.unconfirmedBalanceBtc !== 0 && (
+								<span className='mt-1.5 flex items-center gap-1.5 text-xs text-white/75'>
+									<Clock aria-hidden className='size-[13px] shrink-0 text-[#FF9F2D]' />
+									Pending {splitBalance(currentWallet.unconfirmedBalanceBtc, unit, privacyBlur).num} {balanceSuffix}
+								</span>
+							)}
 						</button>
 
-						<div className='flex items-center gap-2.5 shrink-0'>
-							<Button type='button' onClick={() => setActiveTab('receive')} className={WALLET_BTN_SECONDARY}>
+						<div className='flex items-center gap-2 sm:gap-2.5'>
+							<Button
+								type='button'
+								onClick={() => setActiveTab('receive')}
+								className={`${WALLET_BTN_SECONDARY} flex-1 sm:flex-none h-10 sm:h-9 has-[>svg]:px-2 sm:has-[>svg]:px-4`}
+							>
 								<QrCode className='size-4' />
 								Receive
 							</Button>
-							<Button type='button' onClick={() => setActiveTab('psbt')} className={WALLET_BTN_PRIMARY}>
+							<Button
+								type='button'
+								onClick={() => setActiveTab('psbt')}
+								className={`${WALLET_BTN_PRIMARY} flex-1 sm:flex-none h-10 sm:h-9 has-[>svg]:px-2 sm:has-[>svg]:px-4 shadow-none`}
+							>
 								<Layers className='size-4' />
 								Build PSBT
 							</Button>
@@ -355,14 +357,19 @@ export default function WalletPage() {
 				</CardContent>
 			</Card>
 
-			{/* Unified Workspace Card with exact Settings / Connect underline tabs */}
 			<Card className={WALLET_CARD}>
-				<GradientBorderTopBottom depth='7%' />
-				<CardContent className='p-5 sm:p-6'>
-					<Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as WalletTab)} className='gap-5'>
+				<GradientBorderFromTop />
+				<CardContent
+					className={activeTab === 'activity' ? 'px-3.5 pt-3 pb-1.5 sm:px-6 sm:pt-4 sm:pb-2' : 'px-3.5 py-5 sm:p-6'}
+				>
+					<Tabs
+						value={activeTab}
+						onValueChange={(v) => setActiveTab(v as WalletTab)}
+						className={activeTab === 'activity' ? 'gap-1' : 'gap-5'}
+					>
 						<div className='relative w-full after:absolute after:bottom-0 after:left-0 after:right-0 after:h-[1.5px] after:bg-white/15'>
 							<HorizontalFadeScroll>
-								<TabsList className='relative flex bg-transparent dark:bg-transparent rounded-none h-auto p-0 gap-2 z-10 w-max'>
+								<TabsList className='relative flex bg-transparent dark:bg-transparent rounded-none h-auto p-0 gap-1 sm:gap-4 z-10 w-max min-w-full justify-between sm:justify-start'>
 									<TabsTrigger value='activity' className={WALLET_TAB_TRIGGER}>
 										Activity
 									</TabsTrigger>
@@ -370,10 +377,13 @@ export default function WalletPage() {
 										Receive
 									</TabsTrigger>
 									<TabsTrigger value='utxos' className={WALLET_TAB_TRIGGER}>
-										UTXOs ({currentWallet.utxoCount})
+										UTXOs{' '}
+										<span className='rounded-md px-1 text-[10px] sm:text-[11px] bg-white/5'>
+											{currentWallet.utxoCount}
+										</span>
 									</TabsTrigger>
 									<TabsTrigger value='psbt' className={WALLET_TAB_TRIGGER}>
-										PSBT Builder
+										PSBT<span className='hidden sm:inline'>Builder</span>
 									</TabsTrigger>
 									<TabsTrigger value='tools' className={WALLET_TAB_TRIGGER}>
 										Tools

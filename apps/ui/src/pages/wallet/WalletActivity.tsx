@@ -14,6 +14,24 @@ import {WALLET_DIALOG, WALLET_DIALOG_CLOSE, WALLET_SURFACE} from './styles'
 
 import type {WalletTransaction} from '#types'
 
+function transactionAppearance(tx: WalletTransaction) {
+	if (tx.confirmations <= 0) {
+		return {Icon: Clock, iconStyle: 'bg-white/5 text-[#FF9F2D] border-white/[0.06]', amountStyle: 'text-white/90'}
+	}
+	if (tx.category === 'receive') {
+		return {
+			Icon: ArrowDownLeft,
+			iconStyle: 'bg-[#3DD68C]/10 text-[#3DD68C] border-[#3DD68C]/20',
+			amountStyle: 'text-[#3DD68C]',
+		}
+	}
+	return {
+		Icon: ArrowUpRight,
+		iconStyle: 'bg-[#E15364]/10 text-[#E15364] border-[#E15364]/20',
+		amountStyle: 'text-white/90',
+	}
+}
+
 export function WalletActivity({
 	walletName,
 	unit,
@@ -60,67 +78,71 @@ export function WalletActivity({
 
 	return (
 		<>
-			<div className='divide-y divide-white/[0.06] -mx-2'>
+			<div className='divide-y divide-white/[0.07] -mx-2'>
 				{transactions.map((tx, idx) => {
-					const isReceive = tx.category === 'receive'
-					const isPending = tx.confirmations <= 0
-					const rowKey = `${tx.txid}-${tx.category}-${tx.address}-${idx}`
-					const confSubtitle = isPending
-						? 'Unconfirmed'
-						: `${tx.confirmations.toLocaleString()} confs${tx.blockHeight ? ` · Block ${tx.blockHeight.toLocaleString()}` : ''}`
+					const direction = tx.category === 'receive' ? 'Received' : 'Sent'
+					const {Icon, iconStyle, amountStyle} = transactionAppearance(tx)
+					const amount = formatDisplayAmount(tx.amountBtc, unit, {signed: true, hide: privacyBlur})
+					const confirmations = tx.confirmations.toLocaleString()
 
 					return (
 						<button
-							key={rowKey}
+							key={`${tx.txid}-${tx.category}-${tx.address}-${idx}`}
 							type='button'
 							onClick={() => setSelectedTx(tx)}
-							className='group w-full px-2.5 py-3 rounded-lg hover:bg-white/[0.03] transition-colors flex items-center justify-between gap-3 text-left cursor-pointer'
+							className='group w-full px-2 py-3 hover:bg-white/[0.03] transition-colors flex items-center gap-2 sm:gap-3 text-left cursor-pointer'
 						>
-							<div className='flex items-center gap-3 min-w-0'>
-								<div
-									className={`w-8 h-8 rounded-full shrink-0 aspect-square flex items-center justify-center ${
-										isReceive
-											? 'bg-[#3DD68C]/10 text-[#3DD68C] border border-[#3DD68C]/20'
-											: 'bg-[#E15364]/10 text-[#E15364] border border-[#E15364]/20'
-									}`}
-								>
-									{isReceive ? <ArrowDownLeft className='size-3.5' /> : <ArrowUpRight className='size-3.5' />}
-								</div>
-								<div className='min-w-0'>
-									<div className='flex items-center gap-2 flex-wrap'>
-										<span className='text-[13px] font-[400] text-white'>
-											{isReceive ? 'Received' : 'Sent'}
-											{tx.label ? ` · ${tx.label}` : ''}
+							<span
+								className={`size-[29px] sm:size-[35px] rounded-full shrink-0 flex items-center justify-center border ${iconStyle}`}
+							>
+								<Icon aria-hidden className='size-3.5 sm:size-[17px]' />
+							</span>
+							<span className='min-w-0 flex-1'>
+								<span className='flex items-center gap-2.5 text-[13px] sm:text-sm font-normal text-white'>
+									<span className='truncate'>
+										<span className={tx.label ? 'hidden sm:inline' : ''}>{direction}</span>
+										{tx.label && (
+											<span className='sm:text-white/75'>
+												<span className='hidden sm:inline'> · </span>
+												{tx.label}
+											</span>
+										)}
+									</span>
+									{tx.address && (
+										<span className='hidden sm:inline font-mono text-xs text-white/55'>
+											{truncateMiddle(tx.address, 6, 4)}
 										</span>
-										{tx.address && (
-											<span className='rounded bg-white/[0.05] px-1.5 py-0.5 font-mono text-[11px] text-white/50'>
-												{truncateMiddle(tx.address, 6, 4)}
+									)}
+								</span>
+								<span className='block mt-0.5 text-[11px] sm:text-xs tabular-nums text-white/60'>
+									{tx.label && <span className='sm:hidden'>{direction} · </span>}
+									{tx.confirmations <= 0 ? (
+										<span className='text-[#FF9F2D]'>Pending</span>
+									) : (
+										<>
+											{confirmations}{' '}
+											<span className='max-[380px]:hidden'>
+												{tx.confirmations === 1 ? 'confirmation' : 'confirmations'}
 											</span>
-										)}
-										{isPending && (
-											<span className='inline-flex items-center gap-1 rounded-full bg-[#F7931A]/12 text-[#FF9F2D] px-2 py-0.5 text-[10px] font-[500]'>
-												<Clock className='size-3' />
-												Mempool
-											</span>
-										)}
-									</div>
-									<div className='text-[11px] text-white/45 mt-0.5 tabular-nums'>{confSubtitle}</div>
-								</div>
-							</div>
+											<span className='min-[380px]:hidden'>{tx.confirmations === 1 ? 'conf' : 'confs'}</span>
+											{tx.blockHeight != null && (
+												<span className='hidden sm:inline'> · Block {tx.blockHeight.toLocaleString()}</span>
+											)}
+										</>
+									)}
+								</span>
+							</span>
 
-							<div className='flex items-center gap-2.5 shrink-0'>
-								<div className='text-right'>
-									<div
-										className={`font-mono tabular-nums text-[13px] font-[500] ${isReceive ? 'text-[#3DD68C]' : 'text-white/90'}`}
-									>
-										{formatDisplayAmount(tx.amountBtc, unit, {signed: true, hide: privacyBlur})}
-									</div>
-									<div className='text-[11px] text-white/45 tabular-nums mt-0.5'>
-										{tx.time > 0 ? timeAgoShort(tx.time) : 'Pending'}
-									</div>
-								</div>
-								<ChevronRight className='size-3.5 text-white/25 group-hover:text-white/60 group-hover:translate-x-0.5 transition-all' />
-							</div>
+							<span className='text-right tabular-nums max-w-[60%] [overflow-wrap:anywhere]'>
+								<span className={`block text-[13px] sm:text-sm font-medium ${amountStyle}`}>{amount}</span>
+								<span className='block text-[11px] sm:text-xs text-white/60 mt-0.5'>
+									{tx.time > 0 ? `${timeAgoShort(tx.time)} ago` : '—'}
+								</span>
+							</span>
+							<ChevronRight
+								aria-hidden
+								className='size-3 sm:size-3.5 text-white/45 group-hover:text-white group-hover:translate-x-0.5 transition-all'
+							/>
 						</button>
 					)
 				})}
