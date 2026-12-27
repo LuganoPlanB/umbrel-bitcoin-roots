@@ -12,6 +12,8 @@ import * as transactions from './modules/transactions/transactions.js'
 import * as sync from './modules/sync/sync.js'
 import * as stats from './modules/stats/stats.js'
 import * as connect from './modules/connect/connect.js'
+import * as wallet from './modules/wallet/wallet.js'
+import * as walletNotify from './modules/wallet/notify.js'
 import * as config from './modules/config/config.js'
 import * as widgets from './modules/widgets/widgets.js'
 
@@ -65,6 +67,61 @@ export default fp(async (app: FastifyInstance) => {
 	// connect routes
 	const connectBase = `${BASE}/connect`
 	app.get(`${connectBase}/details`, connect.getConnectionDetails)
+
+	// watch-only wallet, PSBT v0/v2, and Roots tools routes
+	const walletBase = `${BASE}/wallet`
+
+	app.get(`${walletBase}/list`, wallet.listWallets)
+	app.post(`${walletBase}/create`, (req) => wallet.createWatchOnlyWallet(req.body))
+	app.get(`${walletBase}/fees`, wallet.getFeeEstimates)
+
+	app.post<{Params: {name: string}}>(`${walletBase}/:name/load`, (req) => wallet.loadWatchOnlyWallet(req.params.name))
+	app.post<{Params: {name: string}}>(`${walletBase}/:name/unload`, (req) =>
+		wallet.unloadWatchOnlyWallet(req.params.name),
+	)
+	app.post<{Params: {name: string}}>(`${walletBase}/:name/rescan`, (req) =>
+		wallet.rescanWatchOnlyWallet(req.params.name, req.body),
+	)
+	app.get<{Params: {name: string}; Querystring: {count?: number; skip?: number}}>(
+		`${walletBase}/:name/transactions`,
+		(req) => wallet.getWalletTransactions(req.params.name, Number(req.query.count ?? 50), Number(req.query.skip ?? 0)),
+	)
+	app.get<{Params: {name: string}}>(`${walletBase}/:name/utxos`, (req) => wallet.getWalletUtxos(req.params.name))
+	app.post<{Params: {name: string}}>(`${walletBase}/:name/utxos/lock`, (req) =>
+		wallet.setUtxoLock(req.params.name, req.body),
+	)
+	app.post<{Params: {name: string}}>(`${walletBase}/:name/label`, (req) =>
+		wallet.setAddressLabel(req.params.name, req.body),
+	)
+	app.get<{Params: {name: string}}>(`${walletBase}/:name/receive`, (req) =>
+		wallet.getReceiveAddress(req.params.name, false),
+	)
+	app.post<{Params: {name: string}}>(`${walletBase}/:name/receive/new`, (req) =>
+		wallet.getReceiveAddress(req.params.name, true),
+	)
+	app.get<{Params: {name: string}}>(`${walletBase}/:name/addresses`, (req) =>
+		wallet.getWalletAddresses(req.params.name),
+	)
+	app.post<{Params: {name: string}}>(`${walletBase}/:name/psbt/build`, (req) =>
+		wallet.buildPsbt(req.params.name, req.body),
+	)
+
+	// wallet-free PSBT inspection, combining, broadcasting, BIP322 verification, and raw tx tools
+	app.post(`${walletBase}/psbt/inspect`, (req) => wallet.inspectPsbt(req.body))
+	app.post(`${walletBase}/psbt/combine`, (req) => wallet.combinePsbts(req.body))
+	app.post(`${walletBase}/psbt/broadcast`, (req) => wallet.broadcastPsbt(req.body))
+	app.post(`${walletBase}/tools/verify-bip322`, (req) => wallet.verifyBip322Message(req.body))
+	app.post(`${walletBase}/tools/rawtx/preview`, (req) => wallet.previewRawTransaction(req.body))
+	app.post(`${walletBase}/tools/rawtx/broadcast`, (req) => wallet.broadcastRawTransaction(req.body))
+
+	// loopback-only hook invoked by bitcoind's walletnotify script
+	app.post(`${BASE}/internal/wallet-notify`, async (req, reply) => {
+		if (!walletNotify.isLoopbackAddress(req.ip)) {
+			return reply.code(403).send({error: 'Forbidden'})
+		}
+		const body = (req.body ?? {}) as {wallet?: string; txid?: string}
+		return walletNotify.handleWalletNotify(body.wallet ?? '', body.txid ?? '')
+	})
 
 	// config routes
 	const configBase = `${BASE}/config`
@@ -121,6 +178,9 @@ export default fp(async (app: FastifyInstance) => {
 
 	// bitcoind exit events
 	app.get(`${wsBase}/bitcoind/exit`, {websocket: true}, bitcoind.wsExitStream)
+
+	// live watch-only wallet tx notifications from bitcoind walletnotify
+	app.get(`${wsBase}/wallet`, {websocket: true}, walletNotify.wsStream)
 
 	// Global error handler
 	// Catches *all* uncaught errors from any route / hook

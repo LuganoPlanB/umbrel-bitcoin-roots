@@ -13,6 +13,7 @@ import {cn} from '@/lib/utils'
 import {usePrefetchInsights} from '@/hooks/usePrefetchInsights'
 import {useBitcoindExitSocket} from '@/hooks/useBitcoindExitSocket'
 import {useBlockStream} from '@/hooks/useBlockStream'
+import {useWalletStream} from '@/hooks/useWalletStream'
 
 // React Router injects the routed page in <Outlet/>.
 export function Layout() {
@@ -35,6 +36,9 @@ export function Layout() {
 
 	// Single WebSocket for real-time block updates — feeds all block query caches
 	useBlockStream()
+
+	// Single WebSocket for real-time watch-only wallet alerts (-walletnotify)
+	useWalletStream()
 
 	// Reset <main/> scroll position on page change
 	// Prevents unwanted scroll position on Settings page when Insights page has been scrolled

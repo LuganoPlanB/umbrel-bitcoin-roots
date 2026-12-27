@@ -2,6 +2,7 @@ import {createBrowserRouter, createRoutesFromElements, Route} from 'react-router
 
 import {Layout} from './components/Layout/Layout'
 import HomePage from './pages/home'
+import WalletPage from './pages/wallet'
 import InsightsPage from './pages/insights'
 import SettingsPage from './pages/settings'
 import NotFoundPage from './pages/not-found'
@@ -12,6 +13,7 @@ export const router = createBrowserRouter(
 	createRoutesFromElements(
 		<Route element={<Layout />}>
 			<Route index element={<HomePage />} />
+			<Route path='wallet' element={<WalletPage />} />
 			<Route path='insights' element={<InsightsPage />} />
 			<Route path='settings' element={<SettingsPage />} />
 			<Route path='*' element={<NotFoundPage />} />
