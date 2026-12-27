@@ -56,6 +56,33 @@ Tor state and P2P/RPC hidden-service keys persist under `data/tor`. The connecti
 
 Outgoing onion peers are enabled by default alongside clearnet and I2P. To route clearnet peers through Tor as well, enable **Make All Outgoing Connections to Clearnet Peers Over Tor** in Settings. Incoming Tor in Settings enables Roots' automatic onion advertisement through Tor control. The package also supplies persistent P2P and authenticated RPC onion endpoints for direct connections. Protect/back up `data/tor` along with the application data to retain those identities.
 
+### Connect wallets and P2P exchanges
+
+Electrum-based wallets and exchanges below use Bitcoin Roots' built-in Electrum server (available with Bitcoin Roots `v32.1-roots.4` and newer). On an unpruned node (`Prune Old Blocks = 0`), enable **Settings -> Interfaces -> Built-in Electrum Server**, save changes, and wait until `txindex`, `txoscriptindex`, and `txospenderindex` finish syncing. You can check indexing progress and copy or scan your LAN and Tor addresses in **Connect -> Electrum**.
+
+#### Wallets
+
+- **Sparrow Wallet (Electrum)**
+  1. Wait until **Connect -> Electrum** shows the built-in Electrum server is synced.
+  2. In Sparrow Wallet, open **Preferences -> Server -> Private Electrum**.
+  3. **Over LAN or Tailscale**: Enter `umbrel.local` (or your Umbrel's LAN or Tailscale IP) as the URL and `50003` as the port. Leave **Use SSL** off and click **Test Connection**.
+  4. **Over Tor**: Copy the `.onion` address from **Connect -> Electrum -> Tor**, paste it into the URL field with port `50001`, enable **Use Proxy** (Tor), leave **Use SSL** off, and click **Test Connection**.
+- **Blockstream App (Electrum)**
+  1. Ensure **Built-in Electrum Server** is enabled and synced in Bitcoin Roots.
+  2. In the Blockstream app, open **App Settings -> Bitcoin Electrum Server**.
+  3. Enter `umbrel.local:50003` (your Umbrel's Tailscale IP with port `50003` also works).
+
+#### P2P exchanges
+
+- **Bisq (decentralized, non-KYC; P2P and Bloom Filters)**
+  1. In Bitcoin Roots, open **Settings -> Peers**, enable **Peer Bloom Filters** (`peerbloomfilters`), and click **Save changes** (the node restarts to apply this setting).
+  2. In Bisq, open **Settings -> Network Info**, turn **off** connecting to the Bitcoin network via Tor (**Use Tor for Bitcoin network**), select **Use custom Bitcoin Core nodes**, and enter `umbrel.local:8333` (your Umbrel's LAN or Tailscale IP with port `8333` also works).
+  3. Restart Bisq and confirm it connects to your node.
+- **Peach Bitcoin (centralized, non-KYC; Electrum)**
+  1. Ensure **Built-in Electrum Server** is enabled and synced in Bitcoin Roots.
+  2. In Peach Bitcoin, open **Settings -> Use your own node** and select **Use custom Bitcoin Core nodes**.
+  3. Enter your Electrum address `umbrel.local:50003` (your Umbrel's Tailscale IP with port `50003` also works) and **disable SSL**.
+
 ### GitHub CI and distribution
 
 - Pull requests and branch pushes run regression tests and native AMD64/ARM64 image builds with container smoke tests, without publishing.
